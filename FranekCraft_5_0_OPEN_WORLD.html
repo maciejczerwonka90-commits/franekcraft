@@ -1,0 +1,2791 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>FranekCraft 3.0 — Wielka Przygoda</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3f4;font-family:Arial,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#app{width:100vw;height:100vh}
+#app canvas{touch-action:none;display:block}
+/* on-screen controls: no text selection, no Android callout / "Copy·Search" bar, no browser gestures */
+#mobile,#joy,.mbtn,#mobileBar,#mobileMenu,#mobileMapToggle,.uiBtn{
+ -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ touch-action:none;
+}
+.mbtn{-webkit-user-drag:none;cursor:default}
+#hud{position:fixed;inset:0;color:#fff;text-shadow:2px 2px #20303a;pointer-events:none}
+#logo{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:clamp(20px,3.5vw,32px);font-weight:1000;letter-spacing:1px;white-space:nowrap}
+.panel{background:#17384dcc;border:2px solid #ffffff44;box-shadow:0 8px 25px #0004}
+#quest{position:absolute;top:55px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:16px;font-weight:900;width:min(78vw,390px);text-align:center;line-height:1.15}
+#quest .guidanceLabel{display:block;font-size:12px;opacity:.8;margin-bottom:3px}
+#quest .guidanceTitle{display:block;font-size:18px}
+#quest .guidanceDetail{display:block;font-size:12px;margin-top:5px;font-weight:700;opacity:.9}
+#stats{position:absolute;right:12px;top:12px;padding:9px 12px;border-radius:14px;font-size:14px;font-weight:900}
+#blocksel{position:absolute;left:12px;top:12px;padding:9px 12px;border-radius:14px;font-size:14px;font-weight:900}
+#hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 13px;border-radius:14px;font-weight:900}
+#toast{position:absolute;left:50%;top:68%;transform:translate(-50%,-50%) scale(.92);opacity:0;padding:14px 20px;border-radius:18px;background:#142b3aee;border:2px solid #ffffff55;font-size:22px;font-weight:1000;text-align:center;transition:.2s;box-shadow:0 12px 30px #0006;max-width:min(82vw,650px)}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px}
+#digBar{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);width:190px;display:none;flex-direction:column;align-items:center;gap:4px}
+#digBar.show{display:flex}
+#digLabel{font-size:13px;font-weight:900}
+#digTrack{width:100%;height:11px;border-radius:6px;background:#0006;border:2px solid #ffffff55;overflow:hidden}
+#digFill{height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ff9a3d);border-radius:4px}
+#minimap{position:absolute;left:12px;top:56px;width:122px;height:122px;border-radius:18px;overflow:hidden;background:#102b37aa;border:2px solid #fff4;box-shadow:0 8px 20px #0004}
+#mapCanvas{width:100%;height:100%}
+#menu{position:absolute;left:12px;bottom:18px;display:flex;gap:8px;pointer-events:auto}
+.uiBtn{border:0;border-radius:14px;padding:10px 13px;background:#17384ddd;color:white;font-weight:1000;box-shadow:0 7px 18px #0003;cursor:pointer}
+.uiBtn:active{transform:translateY(2px)}
+#buildbar{position:absolute;right:12px;bottom:18px;display:flex;gap:6px;pointer-events:auto}
+.slot{width:48px;height:48px;border-radius:13px;border:2px solid #fff4;background:#17384ddd;color:#fff;font-weight:1000;display:grid;place-items:center;cursor:pointer}
+.slot.sel{outline:3px solid #ffe34d;transform:translateY(-3px)}
+#mobile{display:none;position:fixed;inset:0;pointer-events:none}
+.mbtn{position:absolute;pointer-events:auto;width:54px;height:54px;border-radius:16px;border:2px solid #ffffff66;background:#101820aa;color:#fff;font-size:23px;display:grid;place-items:center}
+#joy{position:absolute;left:16px;bottom:94px;width:160px;height:160px;pointer-events:none}
+#joy .u{left:53px;top:0}.l{left:0;top:53px}.r{right:0;top:53px}.d{left:53px;bottom:0}
+#mobileAction{right:22px;bottom:128px;width:82px;height:82px;border-radius:50%}
+#mobileJump{right:24px;bottom:226px;width:66px;height:66px;border-radius:50%}
+#mobileBuild{right:120px;bottom:136px;width:66px;height:66px;border-radius:50%}
+#mobileTNT{right:120px;bottom:214px;width:54px;height:54px;border-radius:50%;background:#7a2018cc;border-color:#ffb3a655}
+#mobileBar,#mobileMenu,#mobileMapToggle{display:none}
+#overlay{position:fixed;inset:0;background:linear-gradient(#5fb6e5,#8fd17d);display:grid;place-items:center;z-index:50}
+#overlayCard{width:min(90vw,620px);padding:28px;border-radius:28px;background:#14384dee;color:#fff;text-align:center;box-shadow:0 20px 60px #0006}
+#overlayCard h1{margin:0 0 10px;font-size:38px}
+#overlayCard p{font-size:18px;line-height:1.45}
+#start{font-size:20px;padding:14px 20px}
+#inventory{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,520px);padding:22px;border-radius:24px;display:none;pointer-events:auto}
+#inventory.show{display:block}
+#inventory h2{margin:0 0 12px}
+#recipeGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recipe{padding:12px;border-radius:15px;background:#ffffff14;border:2px solid #ffffff22}
+.recipe button{margin-top:8px}
+#activityPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,620px);max-height:min(82vh,680px);padding:20px;border-radius:24px;display:none;pointer-events:auto;overflow:auto}
+#activityPanel.show{display:block}
+#activityPanel h2{margin:0 0 5px;font-size:28px;text-align:center}
+#activityPanel p{margin:0 0 14px;text-align:center;font-size:14px}
+#activityGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.landmarkLabel{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border-radius:7px;background:#13314099;border:1px solid #ffffff3d;color:#fff;font-size:11px;font-weight:900;pointer-events:none;white-space:nowrap;text-shadow:1px 1px #13242c;transition:opacity .18s;opacity:0}
+.activityCard{border:2px solid #ffffff22;border-radius:16px;background:#ffffff14;color:#fff;padding:13px;text-align:left;cursor:pointer;font:inherit;min-height:108px}
+.activityCard.active{border-color:#ffe34d;box-shadow:0 0 0 2px #ffe34d55}
+.activityCard.complete{background:#3d8d5d99}
+.activityIcon{font-size:30px;float:left;margin-right:9px}
+.activityName{font-size:17px;font-weight:1000;display:block;padding-top:3px}
+.activityDesc{display:block;clear:both;padding-top:8px;font-size:13px;line-height:1.25}
+.activityMeta{display:block;padding-top:8px;font-size:12px;font-weight:900;color:#ffe34d}
+#closeActivities{display:block;margin:14px auto 0;font-size:17px}
+@media(max-width:700px){
+ #hud{z-index:10}#mobile{display:block}#logo,#stats,#menu,#buildbar,#fcDiscover{display:none!important}#hint{display:none;bottom:170px;font-size:12px;max-width:58vw;text-align:center;padding:6px 9px;z-index:4}#hint.show{display:block}#minimap{display:none;width:92px;height:92px;top:52px;left:auto;right:10px;z-index:5}#minimap.show{display:block}
+ #blocksel{top:12px;left:10px;padding:5px 7px;border-radius:10px;font-size:0;z-index:4}#blocksel::first-letter{font-size:20px}
+ #mobileBar{display:flex;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);gap:6px;z-index:6;pointer-events:auto}
+ #mobileBar .uiBtn{padding:9px 11px;font-size:13px;white-space:nowrap}
+ #mobileMenu{position:fixed;right:10px;bottom:62px;display:none;z-index:7;padding:8px;border-radius:14px;pointer-events:auto}
+ #mobileMenu.show{display:grid;gap:6px}
+ #mobileMenu .uiBtn{min-width:142px;text-align:left}
+ #mobileMapToggle{display:block;position:fixed;right:10px;top:10px;z-index:6;padding:7px 9px;font-size:18px;pointer-events:auto}
+ #quest{top:50px;font-size:14px;width:min(76vw,310px);padding:8px 10px}
+ #fcDialog{bottom:auto!important;top:150px!important;width:min(92vw,520px)!important;font-size:15px!important;padding:11px 14px!important}
+ .landmarkLabel{font-size:10px;padding:1px 5px}
+ #quest .guidanceTitle{font-size:15px}
+ #logo{font-size:21px}
+ #activityGrid{grid-template-columns:1fr}
+ #activityPanel{padding:16px;max-height:78vh}
+ #joy{left:12px;bottom:76px;width:130px;height:130px}
+ #joy .u{left:43px}.l{left:0;top:43px}.r{right:0;top:43px}.d{left:43px}
+ .mbtn{width:44px;height:44px;border-radius:13px;font-size:18px}
+ #mobileAction{right:16px;bottom:92px;width:68px;height:68px}
+ #mobileJump{right:20px;bottom:172px;width:54px;height:54px}
+ #mobileBuild{right:96px;bottom:100px;width:54px;height:54px}
+ #mobileTNT{right:96px;bottom:160px;width:44px;height:44px}
+ #digBar{bottom:210px;width:150px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay"><div id="overlayCard"><h1>🌲 FranekCraft 3.0</h1><p>Wielka Przygoda</p><p>Eksploruj świat, zbieraj materiały, odkrywaj skrzynie, buduj swoje miejsce i pomagaj mieszkańcom.</p><button class="uiBtn" id="start">▶ START PRZYGODY</button></div></div>
+
+<div id="hud">
+ <div id="logo">🌲 FRANEKCRAFT 3.0 🌲</div>
+ <div id="quest" class="panel">Ładowanie przygody…</div>
+ <div id="stats" class="panel">⭐ 0 &nbsp; 💎 0 &nbsp; 🪵 0 &nbsp; 🪨 0</div>
+ <div id="blocksel" class="panel">🧱 Trawa</div>
+ <div id="minimap"><canvas id="mapCanvas" width="140" height="140"></canvas></div>
+ <div id="cross">+</div>
+ <div id="hint" class="panel">WASD / strzałki • Spacja skok • klik / E akcja • 1–7 wybór klocka • B budowanie</div>
+ <div id="digBar"><div id="digLabel">⛏️ Kopanie</div><div id="digTrack"><div id="digFill"></div></div></div>
+ <div id="toast"></div>
+ <div id="menu">
+   <button class="uiBtn" id="bagBtn">🎒 Plecak</button>
+  <button class="uiBtn" id="activitiesBtn">🗺️ CO ROBIMY?</button>
+   <button class="uiBtn" id="saveBtn">💾 Zapis</button>
+   <button class="uiBtn" id="resetBtn">↻ Od nowa</button>
+ </div>
+ <div id="buildbar"></div>
+ <div id="inventory" class="panel">
+   <h2>🎒 Plecak i crafting</h2>
+   <div id="invText"></div>
+   <div id="recipeGrid"></div>
+   <button class="uiBtn" id="closeInv">Zamknij</button>
+ </div>
+ <div id="activityPanel" class="panel">
+   <h2>🗺️ CO ROBIMY?</h2>
+   <p>Wybierz coś ciekawego. Możesz zmienić zdanie w każdej chwili.</p>
+   <div id="activityGrid"></div>
+   <button class="uiBtn" id="closeActivities">Wróć do świata</button>
+ </div>
+ <div id="mobileBar">
+   <button class="uiBtn" id="mobileBuildBar">🧱 Buduj</button>
+   <button class="uiBtn" id="mobileBagBar">🎒 Plecak</button>
+   <button class="uiBtn" id="mobileMenuToggle">☰</button>
+ </div>
+ <button class="uiBtn" id="mobileMapToggle" aria-label="Pokaż mapę">🗺️</button>
+ <div id="mobileMenu" class="panel">
+   <button class="uiBtn" id="mobileActivities">🗺️ CO ROBIMY?</button>
+   <button class="uiBtn" id="mobileSave">💾 Zapis</button>
+   <button class="uiBtn" id="mobileReset">↻ Od nowa</button>
+ </div>
+</div>
+
+<div id="mobile">
+ <div id="joy">
+   <div class="mbtn u" data-k="w">▲</div><div class="mbtn d" data-k="s">▼</div>
+   <div class="mbtn l" data-k="a">◀</div><div class="mbtn r" data-k="d">▶</div>
+ </div>
+ <button class="mbtn" id="mobileAction">⛏</button>
+ <button class="mbtn" id="mobileJump">↑</button>
+ <button class="mbtn" id="mobileBuild">🧱</button>
+ <button class="mbtn" id="mobileTNT" title="Wybierz TNT">💣</button>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+
+/* ---------- WORLD ---------- */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9ddcf7);
+scene.fog=new THREE.Fog(0x9ddcf7,42,115);
+
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+document.getElementById("app").appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xd4f2ff,0x5a7a4a,1.85));
+const sun=new THREE.DirectionalLight(0xfff0c0,2.35);
+sun.position.set(28,46,16);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
+sun.shadow.bias=-0.0006;
+scene.add(sun);
+const skyFill=new THREE.DirectionalLight(0x9fd0ff,0.35);skyFill.position.set(-20,20,-25);scene.add(skyFill);
+
+/* punchier, higher-contrast block palette (less pastel, still kid-friendly) */
+const mat={
+ grass:new THREE.MeshStandardMaterial({color:0x5db83f,roughness:1}),
+ grassTop:new THREE.MeshStandardMaterial({color:0x74d24a,roughness:1}),
+ dirt:new THREE.MeshStandardMaterial({color:0x8a5325,roughness:1}),
+ stone:new THREE.MeshStandardMaterial({color:0x8b929a,roughness:1}),
+ stone2:new THREE.MeshStandardMaterial({color:0x6b7178,roughness:1}),
+ wood:new THREE.MeshStandardMaterial({color:0x9a6323,roughness:.95}),
+ bark:new THREE.MeshStandardMaterial({color:0x6b3f1e,roughness:1}),
+ birch:new THREE.MeshStandardMaterial({color:0xe4e0d0,roughness:.95}),
+ leaf:new THREE.MeshStandardMaterial({color:0x2f9a3e,roughness:1}),
+ leaf2:new THREE.MeshStandardMaterial({color:0x49c04b,roughness:1}),
+ leaf3:new THREE.MeshStandardMaterial({color:0x1c7a30,roughness:1}),
+ pine:new THREE.MeshStandardMaterial({color:0x1f6b3c,roughness:1}),
+ crystal:new THREE.MeshStandardMaterial({color:0x4fd8ff,emissive:0x0e98cc,emissiveIntensity:3,roughness:.2,metalness:.1}),
+ crystalCore:new THREE.MeshBasicMaterial({color:0xd6f7ff}),
+ gold:new THREE.MeshStandardMaterial({color:0xf5c531,emissive:0x6f5000,emissiveIntensity:.18,roughness:.7}),
+ wool:new THREE.MeshStandardMaterial({color:0xf2efe6,roughness:1}),
+ pink:new THREE.MeshStandardMaterial({color:0xef8fa2,roughness:1}),
+ sand:new THREE.MeshStandardMaterial({color:0xe6cb7f,roughness:1}),
+ blue:new THREE.MeshStandardMaterial({color:0x70a9ff,roughness:.7}),
+ water:new THREE.MeshStandardMaterial({color:0x2ea6d6,transparent:true,opacity:.86,roughness:.35,metalness:0}),
+ waterDeep:new THREE.MeshStandardMaterial({color:0x1f6f9c,transparent:true,opacity:.7,roughness:.4}),
+ foam:new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.85}),
+ glass:new THREE.MeshStandardMaterial({color:0x9fe8ff,transparent:true,opacity:.6,roughness:.1,metalness:.1}),
+ glow:new THREE.MeshBasicMaterial({color:0xffef74}),
+ glowPink:new THREE.MeshBasicMaterial({color:0xffc2d6}),
+ moss:new THREE.MeshStandardMaterial({color:0x4f9a37,roughness:1}),
+ tnt:new THREE.MeshStandardMaterial({color:0xd6362c,roughness:.9}),
+ tntBand:new THREE.MeshStandardMaterial({color:0xf4ede0,roughness:.9}),
+ tntLit:new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffcc55,emissiveIntensity:1.8,roughness:.6})
+};
+const cubeGeo=new THREE.BoxGeometry(1,1,1);
+/* shared geometry — deliberately blocky: everything looks built from cubes.
+   Only "magic" shapes (gems, star, energy rings) keep non-box forms. */
+const GEO={
+ box:new THREE.BoxGeometry(1,1,1),
+ leafBox:new THREE.BoxGeometry(1,1,1),
+ cyl:new THREE.BoxGeometry(1,1,1),        // posts / legs / stems are square
+ lowSphere:new THREE.BoxGeometry(1,1,1),  // "blobs" are cubes now
+ sphere:new THREE.BoxGeometry(1,1,1),
+ rockA:new THREE.BoxGeometry(1,1,1),
+ rockB:new THREE.BoxGeometry(1,1,1),
+ cone:new THREE.ConeGeometry(1,1,4),      // 4-sided = square pyramid (pine tips, hats, ears)
+ pyr:new THREE.ConeGeometry(1,1,4),
+ tetra:new THREE.TetrahedronGeometry(1,0),
+ octa:new THREE.OctahedronGeometry(1,0)
+};
+const tmpColor=new THREE.Color();
+/* seeded PRNG (mulberry32) — used ONLY for world generation (ground scatter + decor clusters),
+   so decoration positions/types are identical every load. Runtime FX (particles, animal wander,
+   torch flicker…) keep plain Math.random(); they have no persisted state so variety there is fine. */
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const worldRng=mulberry32(1337);
+const blockTypes=["grass","dirt","stone","wood","glass","sand","tnt"];
+const blockNames=["Trawa","Ziemia","Kamień","Drewno","Szkło","Piasek","TNT"];
+/* simple hardness table for digging — ms to break = hardness * DIG_MS */
+const HARDNESS={grass:1,dirt:1,wood:2,stone:3,glass:1,sand:1};
+const DIG_MS=380;
+
+/* compact static terrain via instancing */
+const worldHalf=30;
+function heightAt(x,z){
+ // stepped block terrain: clear plateaus, neighbours differ by at most ~1 so Franek can always step up
+ let h=3
+  +1.15*Math.sin((x+22)*.22)
+  +0.9*Math.cos((z-3)*.25)
+  +0.45*Math.sin((x+z)*.13)
+  +0.95*Math.sin((x-13)*.12)*Math.cos((z+7)*.1); // broad rolling hills
+ // raised far-edge rim so the world border reads as hills, not a cliff into the void
+ const edge=Math.max(Math.abs(x),Math.abs(z));
+ if(edge>26) h+=(edge-26)*0.9;
+ h=Math.round(h);
+ // carve a basin for the river / lake / waterfall corner so water reads right
+ const lake=Math.hypot(x+15,z-6);
+ if(lake<10) h=Math.min(h,2+Math.floor(lake*0.14));
+ return Math.max(2,Math.min(7,h));
+}
+function isSandyAt(x,z){return x<-15&&z<7}
+/* ---------- EDITABLE TERRAIN — single source of truth ----------
+   The generator already fills every column solid from bedrock (y=0) up to heightAt(x,z)-1, so
+   "digging a hole" never needs new geometry: the block below already exists in the InstancedMesh,
+   we just have to be able to hide ONE instance and know what's now on top.
+   terrainIndex: "x,y,z" -> {mesh,i} for every generated voxel, so a dig can hide exactly one instance
+   (moved far below the world — cheap, no mesh rebuild, no visible/raycast trace left behind).
+   dugColumns: "x,z" -> how many layers have been dug from the top of that column (0 = untouched).
+   This one object IS the save diff (only non-zero columns are stored) and the one thing every
+   other system (hero gravity via supportHeightAt, mining, TNT) reads to know the current ground. */
+const terrainIndex=new Map();
+const dugColumns={};
+function terrainKey(x,y,z){return `${x},${y},${z}`}
+function columnKey(x,z){return `${x},${z}`}
+function groundHeightAt(x,z){return heightAt(x,z)-(dugColumns[columnKey(x,z)]||0)}
+const MAX_DIG_DEPTH=4;
+function terrainTypeAtDepth(x,z,depth){
+ const hh=heightAt(x,z);
+ const y=hh-1-depth;
+ if(y<0)return null;
+ const sandy=isSandyAt(x,z);
+ if(y===hh-1)return sandy?"sand":"grass";
+ if(y>=hh-3)return sandy?"sand":"dirt";
+ return "stone";
+}
+function hideTerrainVoxel(x,y,z){
+ const key=terrainKey(x,y,z);
+ const entry=terrainIndex.get(key);
+ if(!entry)return false;
+ const d=new THREE.Object3D();d.position.set(x+.5,-500,z+.5);d.updateMatrix();
+ entry.mesh.setMatrixAt(entry.i,d.matrix);
+ entry.mesh.instanceMatrix.needsUpdate=true;
+ terrainIndex.delete(key);
+ return true;
+}
+/* dig one more layer off column (x,z); returns the dropped material type, or null if nothing to dig */
+function digTerrainColumn(x,z){
+ const key=columnKey(x,z);
+ const depth=dugColumns[key]||0;
+ const hh=heightAt(x,z);
+ if(depth>=Math.min(MAX_DIG_DEPTH,hh-1))return null; // always leave at least one floor layer
+ const type=terrainTypeAtDepth(x,z,depth);
+ if(!type)return null;
+ const y=hh-1-depth;
+ if(!hideTerrainVoxel(x,y,z))return null; // already gone somehow — nothing to drop twice
+ dugColumns[key]=depth+1;
+ return type;
+}
+/* re-apply a saved dig depth on load — silent, no drops/particles/sound */
+function restoreDugColumn(x,z,depth){
+ const hh=heightAt(x,z);
+ const d=Math.max(0,Math.min(depth,MAX_DIG_DEPTH,hh-1));
+ for(let i=0;i<d;i++)hideTerrainVoxel(x,hh-1-i,z);
+ if(d>0)dugColumns[columnKey(x,z)]=d;
+}
+function addInstancedTerrain(){
+ const buckets={grassTop:[],grass:[],dirt:[],stone:[],sand:[]};
+ for(let x=-worldHalf;x<worldHalf;x++) for(let z=-worldHalf;z<worldHalf;z++){
+   const hh=heightAt(x,z);
+   const sandy=isSandyAt(x,z);
+   for(let y=0;y<hh;y++){
+     let type;
+     if(y===hh-1) type=sandy?"sand":"grassTop";
+     else if(y>=hh-3) type=sandy?"sand":"dirt";
+     else type="stone";
+     buckets[type].push([x,y,z,hh]);
+   }
+ }
+ for(const [type,list] of Object.entries(buckets)){
+   if(!list.length)continue;
+   const mesh=new THREE.InstancedMesh(cubeGeo,mat[type],list.length);
+   const dummy=new THREE.Object3D();
+   list.forEach((p,i)=>{
+     dummy.position.set(p[0]+.5,p[1]+.5,p[2]+.5);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+     // crisp per-block checker + slight height shading (kept subtle, no "painterly" gradient)
+     const check=((p[0]+p[2])&1)?1.0:0.93;
+     const hi=type==="grassTop"?(p[3]>=6?1.08:p[3]<=2?0.88:1.0):1.0;
+     const s=check*hi;
+     tmpColor.setRGB(s,s,s);
+     mesh.setColorAt(i,tmpColor);
+     terrainIndex.set(terrainKey(p[0],p[1],p[2]),{mesh,i});
+   });
+   mesh.instanceMatrix.needsUpdate=true;
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+ }
+}
+addInstancedTerrain();
+/* scattered ground detail: little stone blocks + grass-blade blocks (instanced, no collision) */
+function addGroundScatter(){
+ const pebbles=new THREE.InstancedMesh(cubeGeo,mat.stone,140);
+ const tufts=new THREE.InstancedMesh(cubeGeo,mat.leaf2,200);
+ const d=new THREE.Object3D();let pi=0,ti=0;
+ for(let k=0;k<400;k++){
+  const x=Math.round((worldRng()*2-1)*27), z=Math.round((worldRng()*2-1)*27);
+  if(Math.hypot(x+15,z-6)<9) continue; // skip water
+  if(Math.hypot(x,z-14)<4) continue;   // skip build spot
+  const y=heightAt(x,z);
+  if(k%2===0 && pi<140){
+   const s=.22+worldRng()*.22;
+   d.position.set(x+.5,y+s*.5,z+.5);d.scale.set(s,s*(.6+worldRng()*.5),s);
+   d.rotation.set(0,(worldRng()*4|0)*Math.PI/2,0);d.updateMatrix();pebbles.setMatrixAt(pi++,d.matrix);
+  }else if(ti<200){
+   d.position.set(x+.5,y+.18,z+.5);d.scale.set(.11,.3+worldRng()*.24,.11);
+   d.rotation.set(0,(worldRng()*4|0)*Math.PI/2,0);d.updateMatrix();tufts.setMatrixAt(ti++,d.matrix);
+   tmpColor.setRGB(.75+worldRng()*.4,.95+worldRng()*.15,.6+worldRng()*.3);tufts.setColorAt(ti-1,tmpColor);
+  }
+ }
+ pebbles.count=pi;tufts.count=ti;
+ pebbles.castShadow=true;pebbles.receiveShadow=true;tufts.receiveShadow=true;
+ if(tufts.instanceColor)tufts.instanceColor.needsUpdate=true;
+ scene.add(pebbles,tufts);
+}
+addGroundScatter();
+
+const trees=[];
+const leafCols=[mat.leaf,mat.leaf2,mat.leaf3];
+function leafCube(cx,cy,cz,s,mtl){const m=new THREE.Mesh(cubeGeo,mtl||leafCols[(Math.random()*3)|0]);m.position.set(cx,cy,cz);m.scale.setScalar(s);return m;}
+function makeTree(x,z,variant=0){
+ const y=heightAt(x,z);
+ const g=new THREE.Group();
+ const crown=new THREE.Group();
+ if(variant===0){ // broadleaf: chunky stepped cube canopy
+  const t=new THREE.Mesh(cubeGeo,mat.bark);t.scale.set(.5,2.6,.5);t.position.y=1.3;g.add(t);
+  // layered leaf cube stacks (Minecraft oak style)
+  [[0,0,0,2.2],[-1,.2,.6,1.3],[1,.1,-.5,1.4],[.5,1.1,.4,1.6],[-.6,1.0,-.5,1.3],[0,1.9,0,1.1]]
+   .forEach(b=>crown.add(leafCube(b[0],b[1],b[2],b[3])));
+  crown.position.y=3.0;
+ }else if(variant===1){ // pine: stacked square pyramids + block layers
+  const t=new THREE.Mesh(cubeGeo,mat.bark);t.scale.set(.42,3.2,.42);t.position.y=1.6;g.add(t);
+  for(let i=0;i<4;i++){
+   const layer=new THREE.Mesh(cubeGeo,i%2?mat.pine:mat.leaf3);
+   layer.scale.set(2.6-i*.55,.7,2.6-i*.55);layer.position.y=1.0+i*.9;layer.rotation.y=(i%2)*Math.PI/4;crown.add(layer);
+  }
+  const tip=new THREE.Mesh(GEO.pyr,mat.pine);tip.scale.set(.9,1.1,.9);tip.position.y=4.5;crown.add(tip);
+  crown.position.y=1.0;
+ }else{ // birch: slim trunk, small square canopy
+  const t=new THREE.Mesh(cubeGeo,mat.birch);t.scale.set(.3,3.4,.3);t.position.y=1.7;g.add(t);
+  const bark=new THREE.Mesh(cubeGeo,mat.bark);bark.scale.set(.32,.35,.32);bark.position.y=1.4;g.add(bark);
+  [[0,0,0,1.7],[-.7,.5,.4,1.1],[.6,.4,-.4,1.1],[0,1.1,0,1.2]].forEach(b=>crown.add(leafCube(b[0],b[1],b[2],b[3],mat.leaf2)));
+  crown.position.y=3.4;
+ }
+ g.add(crown);
+ g.position.set(x+.5,y,z+.5);
+ g.rotation.y=(Math.random()*4|0)*Math.PI/2;
+ const s=.8+(Math.random()*3|0)*.15;g.scale.setScalar(s);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(g);
+ trees.push({g,x,z,crown,phase:Math.random()*6,sway:.015+Math.random()*.02});
+}
+[[-14,-12,0],[-7,-10,1],[4,-12,0],[11,-7,2],[17,-14,1],[-18,-2,0],[-12,8,1],[-3,10,0],[7,8,2],[15,4,0],[-20,14,1],[22,12,0],[24,-2,1],[-5,-20,2],[10,-20,0],
+ [-24,-4,1],[-22,-18,0],[9,-6,1],[13,-16,2],[20,-6,0],[-9,6,2],[7,10,1],[-16,-9,0],[6,-24,1],[19,17,2],[-8,-13,0],[-25,9,1],[16,-1,2]]
+ .forEach(p=>makeTree(p[0],p[1],p[2]));
+
+/* ---------- WATER (living, but blocky) + WATERFALL ---------- */
+// coarse grid plane so the ripple stays chunky, not glossy
+const waterGeo=new THREE.PlaneGeometry(20,15,10,8);
+waterGeo.rotateX(-Math.PI/2);
+const waterBase=Array.from(waterGeo.attributes.position.array); // xyz triples
+const water=new THREE.Mesh(waterGeo,mat.water);
+water.position.set(-15,2.5,6);water.receiveShadow=true;scene.add(water);
+const waterDeep=new THREE.Mesh(new THREE.PlaneGeometry(20,15),mat.waterDeep);
+waterDeep.rotation.x=-Math.PI/2;waterDeep.position.set(-15,2.3,6);scene.add(waterDeep);
+// blocky foam edge: a ring of little white cubes bobbing at the shoreline
+const shoreFoam=new THREE.Group();shoreFoam.position.set(-15,2.55,6);scene.add(shoreFoam);
+for(let i=0;i<22;i++){
+ const a=i/22*Math.PI*2;const fb=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.8}));
+ fb.scale.set(.55,.18,.55);fb.position.set(Math.cos(a)*6.8,0,Math.sin(a)*5.2);
+ fb.userData={ph:i*.5};shoreFoam.add(fb);
+}
+
+const waterfall=new THREE.Group();
+const wfX=-18.5,wfZ=8.2;
+// carved rock lip = stacked stone cubes
+for(const o of [[-1,3.9,0,1.3,1,1.4],[0,4.0,.2,1.4,1.2,1.3],[1,3.9,0,1.2,1,1.4]]){
+ const b=new THREE.Mesh(cubeGeo,o[0]%2?mat.stone:mat.stone2);b.scale.set(o[3],o[4],o[5]);b.position.set(wfX+o[0],o[1],wfZ+o[2]);b.castShadow=true;waterfall.add(b);
+}
+// falling water = 3 stacked translucent cube columns (scrolled in animate via UV-free opacity pulse)
+const wfSheets=[];
+for(let i=0;i<3;i++){
+ const s=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:i===0?0x8fdcff:0x5ec3ee,transparent:true,opacity:.55-i*.12}));
+ s.scale.set(1.5-i*.3,3.4,.5-i*.1);s.position.set(wfX,2.6,wfZ-i*.18);waterfall.add(s);wfSheets.push(s);
+}
+// droplet cubes that recycle downward
+const wfDrops=[];
+for(let i=0;i<16;i++){
+ const dp=new THREE.Mesh(cubeGeo,mat.foam);
+ dp.scale.set(.16,.28+Math.random()*.28,.16);
+ dp.position.set(wfX+(Math.random()-.5)*1.5,1.4+Math.random()*3,wfZ+(Math.random()-.5)*.4);
+ waterfall.add(dp);wfDrops.push(dp);
+}
+// base splash + drifting mist cubes
+const splash=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xe6faff,transparent:true,opacity:.8}));
+splash.scale.set(2.2,.4,1.6);splash.position.set(wfX,2.55,wfZ);waterfall.add(splash);
+const wfMist=[];
+for(let i=0;i<10;i++){
+ const m=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:.26}));
+ m.scale.setScalar(.28+Math.random()*.4);
+ m.position.set(wfX+(Math.random()-.5)*2.4,2.7+Math.random()*1.2,wfZ+(Math.random()-.5)*1.6);
+ m.userData={base:m.position.y,sp:.004+Math.random()*.006,ph:Math.random()*6};
+ waterfall.add(m);wfMist.push(m);
+}
+const waterfallLight=new THREE.PointLight(0x8ee3ff,6,17);waterfallLight.position.set(wfX,4,wfZ);waterfall.add(waterfallLight);
+scene.add(waterfall);
+// plank bridge: chunky planks + square posts + rails
+for(let x=-21;x<=-9;x+=1.4){
+ const b=new THREE.Mesh(cubeGeo,mat.wood);b.position.set(x+.5,3.5,6.5);b.scale.set(1.3,.3,2.4);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+}
+for(const px of [-20.5,-9.5]) for(const pz of [5.3,7.7]){
+ const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.22,1.7,.22);post.position.set(px,3.1,pz);post.castShadow=true;scene.add(post);
+}
+const rail=new THREE.Mesh(cubeGeo,mat.bark);rail.scale.set(11.5,.16,.18);rail.position.set(-15,4.05,5.3);scene.add(rail);
+const rail2=rail.clone();rail2.position.z=7.7;scene.add(rail2);
+
+
+/* cave entrance / mountain — solid stacked cube mountain */
+const mountainMats=[new THREE.MeshStandardMaterial({color:0x6a7076,roughness:1}),new THREE.MeshStandardMaterial({color:0x7b8288,roughness:1}),new THREE.MeshStandardMaterial({color:0x5b6167,roughness:1})];
+{
+ const mtn=[];
+ for(let x=9;x<=26;x++)for(let z=-1;z<=13;z++){
+  const base=heightAt(x,z);
+  const peak=base+Math.round(Math.max(0,5.5-Math.hypot((x-18)*.9,(z-6)*.7)));
+  for(let y=base;y<peak;y++){
+   // carve the entrance tunnel: opening in the front-centre, keep a lintel on top
+   if(Math.abs(x-18)<=2 && z>=4 && y<Math.max(base+4,peak-1)) continue;
+   mtn.push([x,y,z]);
+  }
+ }
+ const mesh=new THREE.InstancedMesh(cubeGeo,mountainMats[0],mtn.length);
+ const d=new THREE.Object3D();
+ mtn.forEach((p,i)=>{
+  d.position.set(p[0]+.5,p[1]+.5,p[2]+.5);d.updateMatrix();mesh.setMatrixAt(i,d.matrix);
+  const s=((p[0]+p[1]+p[2])&1)?1.0:0.9;tmpColor.setRGB(s,s,s);mesh.setColorAt(i,tmpColor);
+ });
+ mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+ mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+ // a few mossy cap blocks
+ for(const mp of [[12,0],[13,1],[24,4],[23,10]]){const my=heightAt(mp[0],mp[1])+Math.round(Math.max(0,5.5-Math.hypot((mp[0]-18)*.9,(mp[1]-6)*.7)));const moss=new THREE.Mesh(cubeGeo,mat.moss);moss.scale.set(1,.25,1);moss.position.set(mp[0]+.5,my+.1,mp[1]+.5);scene.add(moss)}
+}
+// dark blocky cave mouth: a black cube recess framed by stone blocks
+const caveMouth=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x070b0f}));
+caveMouth.scale.set(3.6,3.6,.4);caveMouth.position.set(18,4.1,6.4);scene.add(caveMouth);
+for(const fr of [[-2.2,0,.7,4.6],[2.2,0,.7,4.6],[0,2.2,4.6,.7],[0,-1.9,4.6,.7]]){
+ const b=new THREE.Mesh(cubeGeo,mat.stone2);b.scale.set(fr[2],fr[3],1.0);b.position.set(18+fr[0],4.1+fr[1],6.2);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+}
+// two entrance torches with flicker flames
+const entTorches=[];
+for(const tx of [15.8,20.2]){
+ const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.14,1.7,.14);post.position.set(tx,4.1,6.9);post.castShadow=true;scene.add(post);
+ const flame=new THREE.Mesh(GEO.pyr,new THREE.MeshBasicMaterial({color:0xffb347}));flame.scale.set(.28,.55,.28);flame.position.set(tx,5.05,6.9);scene.add(flame);
+ const fl=new THREE.PointLight(0xffa338,6,8);fl.position.set(tx,5.05,6.9);scene.add(fl);
+ entTorches.push({flame,fl,ph:Math.random()*6});
+}
+const caveGlowLight=new THREE.PointLight(0x9ad7ff,3.5,9);caveGlowLight.position.set(18,3.9,6.9);scene.add(caveGlowLight);
+
+/* crystal shrine ("Tajemnicza Polana") */
+const crystalX=-1, crystalZ=-18;
+const crystalGroundY=heightAt(crystalX,crystalZ);
+const crystalPos=new THREE.Vector3(crystalX+.5,crystalGroundY+1.25,crystalZ+.5);
+const crystalShrine=new THREE.Group();crystalShrine.position.set(crystalX+.5,crystalGroundY,crystalZ+.5);scene.add(crystalShrine);
+// blocky stepped stone platform
+const dais=new THREE.Mesh(cubeGeo,mat.stone2);dais.scale.set(3.6,.5,3.6);dais.position.y=.25;dais.receiveShadow=true;crystalShrine.add(dais);
+const daisMoss=new THREE.Mesh(cubeGeo,mat.moss);daisMoss.scale.set(3.0,.16,3.0);daisMoss.position.y=.55;crystalShrine.add(daisMoss);
+const dais2=new THREE.Mesh(cubeGeo,mat.stone);dais2.scale.set(1.7,.5,1.7);dais2.position.y=.7;dais2.receiveShadow=true;crystalShrine.add(dais2);
+// square ring of standing stone pillars (stacked cubes)
+for(let i=0;i<4;i++){
+ const a=i/4*Math.PI*2+Math.PI/4;
+ const px=Math.cos(a)*2.6, pz=Math.sin(a)*2.6;
+ const hgt=2+(i%2);
+ for(let k=0;k<hgt;k++){
+  const b=new THREE.Mesh(cubeGeo,(i+k)%2?mat.stone:mat.stone2);
+  b.scale.set(.7,.7,.7);b.position.set(px,.55+k*.7,pz);b.castShadow=true;crystalShrine.add(b);
+ }
+ const cap=new THREE.Mesh(cubeGeo,mat.moss);cap.scale.set(.75,.16,.75);cap.position.set(px,.55+hgt*.7,pz);crystalShrine.add(cap);
+}
+// blocky "gem" — an angled glowing cube (amethyst-block style)
+const crystal=new THREE.Mesh(cubeGeo,mat.crystal);crystal.scale.setScalar(.95);
+crystal.position.copy(crystalPos);crystal.rotation.set(.62,.785,.3);crystal.castShadow=true;scene.add(crystal);
+const crystalCore=new THREE.Mesh(cubeGeo,mat.crystalCore);crystalCore.scale.setScalar(.44);crystalCore.position.copy(crystalPos);scene.add(crystalCore);
+// orbiting shard cubes
+const crystalShards=[];
+for(let i=0;i<3;i++){
+ const sh=new THREE.Mesh(cubeGeo,mat.crystal);sh.scale.setScalar(.2);sh.rotation.set(.5,.5,0);scene.add(sh);
+ crystalShards.push({m:sh,r:1.1,off:i/3*Math.PI*2});
+}
+const crystalLight=new THREE.PointLight(0x4edcff,13,13);crystalLight.position.copy(crystalPos);scene.add(crystalLight);
+
+/* ---------- HEART OF THE WORLD (finale, most spectacular spot) ---------- */
+const heartGroundY=heightAt(0,0);
+const heartPos=new THREE.Vector3(0.5,heartGroundY+2.7,0.5);
+const heartGroup=new THREE.Group();heartGroup.position.set(0.5,heartGroundY,0.5);heartGroup.visible=false;scene.add(heartGroup);
+// blocky stepped stone pedestal
+const hPed=new THREE.Mesh(cubeGeo,mat.stone2);hPed.scale.set(3.2,.5,3.2);hPed.position.y=.25;hPed.receiveShadow=true;heartGroup.add(hPed);
+const hPedMoss=new THREE.Mesh(cubeGeo,mat.moss);hPedMoss.scale.set(2.6,.16,2.6);hPedMoss.position.y=.55;heartGroup.add(hPedMoss);
+const hPed2=new THREE.Mesh(cubeGeo,mat.stone);hPed2.scale.set(1.6,.55,1.6);hPed2.position.y=.75;heartGroup.add(hPed2);
+const heartStones=[];
+for(let i=0;i<8;i++){
+ const a=i/8*Math.PI*2;
+ const st=new THREE.Group();st.position.set(Math.cos(a)*4.2,0,Math.sin(a)*4.2);
+ const hgt=2+(i%3);
+ for(let k=0;k<hgt;k++){const b=new THREE.Mesh(cubeGeo,(i+k)%2?mat.stone:mat.stone2);b.scale.set(.62,.62,.62);b.position.y=.55+k*.62;b.castShadow=true;st.add(b)}
+ heartGroup.add(st);
+ const cap=new THREE.Mesh(cubeGeo,mat.glowPink);cap.scale.setScalar(.001);cap.position.set(Math.cos(a)*4.2,.55+hgt*.62,Math.sin(a)*4.2);
+ heartGroup.add(cap);
+ heartStones.push({st,cap,a});
+}
+// voxel heart built from cubes (pixel-art heart silhouette)
+const heartMat=new THREE.MeshStandardMaterial({color:0xff5a7f,emissive:0xff2d55,emissiveIntensity:1.15,roughness:.55,metalness:0});
+const heart=new THREE.Group();
+const HB=0.3; // block size
+const heartShape=[
+ [-2,2],[-1,2],[1,2],[2,2],
+ [-3,1],[-2,1],[-1,1],[0,1],[1,1],[2,1],[3,1],
+ [-3,0],[-2,0],[-1,0],[0,0],[1,0],[2,0],[3,0],
+ [-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],
+ [-1,-2],[0,-2],[1,-2],
+ [0,-3]
+];
+for(const [hx,hy] of heartShape){
+ const b=new THREE.Mesh(cubeGeo,heartMat);b.scale.set(HB*.96,HB*.96,HB*2.4);b.position.set(hx*HB,hy*HB,0);b.castShadow=true;heart.add(b);
+}
+heart.position.set(.5,2.7,.5);scene.add(heart);heart.visible=false;
+const heartCore=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe3ec}));heartCore.scale.setScalar(.55);heartCore.position.copy(heart.position);scene.add(heartCore);heartCore.visible=false;
+const heartLight=new THREE.PointLight(0xff5a8a,0,26);heartLight.position.set(.5,3.7,.5);scene.add(heartLight);
+const heartRing=new THREE.Mesh(new THREE.TorusGeometry(1.7,.12,10,32),new THREE.MeshBasicMaterial({color:0xffd0dc,transparent:true,opacity:.55}));
+heartRing.rotation.x=Math.PI/2;heartRing.position.copy(heart.position);scene.add(heartRing);heartRing.visible=false;
+const heartRing2=new THREE.Mesh(new THREE.TorusGeometry(2.6,.07,8,40),new THREE.MeshBasicMaterial({color:0xffb3cd,transparent:true,opacity:.4}));
+heartRing2.rotation.x=Math.PI/2;heartRing2.position.copy(heart.position);scene.add(heartRing2);heartRing2.visible=false;
+// vertical light column (revealed on activation)
+const heartColumn=new THREE.Mesh(new THREE.BoxGeometry(1.8,26,1.8),new THREE.MeshBasicMaterial({color:0xffd0e0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+heartColumn.position.set(.5,heartGroundY+13,.5);scene.add(heartColumn);
+// expanding shockwave rings (pooled)
+const heartWaves=[];
+for(let i=0;i<3;i++){
+ const w=new THREE.Mesh(new THREE.RingGeometry(1,1.25,44),new THREE.MeshBasicMaterial({color:0xffdbe6,transparent:true,opacity:0,side:THREE.DoubleSide}));
+ w.rotation.x=-Math.PI/2;w.position.set(.5,heartGroundY+.15,.5);scene.add(w);heartWaves.push({m:w,t:-1});
+}
+let heartBoom=0; // >0 during activation animation
+const heartOrbs=[];
+for(let i=0;i<5;i++){const o=new THREE.Mesh(GEO.lowSphere,mat.glowPink);o.scale.setScalar(.13);scene.add(o);o.visible=false;heartOrbs.push(o);}
+
+/* aspect-aware chase camera offsets (portrait shows more world) */
+function camOffsets(){
+ const f=Math.min(1,camera.aspect||1);
+ const inCave=(typeof fcInCave!=="undefined")&&fcInCave;
+ return {back:(inCave?11:11)+(1-f)*8,up:(inCave?6.2:7.2)+(1-f)*2.6};
+}
+/* ---------- CAVE CAMERA — dedicated, boxed-in offset ----------
+   The surface chase-camera offset (+11 back) put the camera BEYOND the cave's own side wall
+   (z≈13.5, player roams z 2..10), so the camera ended up looking at Franek through the wall from
+   outside it. A cave needs its own much closer camera that is hard-clamped to stay inside the
+   room — never past the side walls, never into the end walls, never into the ceiling. */
+function getFCCaveCameraPosition(){
+ const portrait=(camera.aspect||1)<1;
+ const back=portrait?4.4:5.2;
+ const up=portrait?6.0:5.6;
+ const x=Math.max(31.5,Math.min(64.5,hero.position.x));
+ const z=Math.max(3.2,Math.min(12,hero.position.z+back));
+ const y=hero.position.y+up;
+ return {x,y,z};
+}
+function snapCamera(){
+ const o=camOffsets();
+ const cz=(typeof fcInCave!=="undefined"&&fcInCave)?hero.position.z+o.back:Math.min(hero.position.z+o.back,28.5);
+ camera.position.set(Math.max(-28.5,Math.min(28.5,hero.position.x)),hero.position.y+o.up,cz);
+ camera.lookAt(hero.position.x,hero.position.y+((camera.aspect||1)<1?3.1:1.8),hero.position.z);
+}
+
+const introStar=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xfff4a8,transparent:true,opacity:.96}));introStar.scale.setScalar(.5);
+introStar.visible=false;scene.add(introStar);
+const introLight=new THREE.PointLight(0xfff0a8,18,26,2.2);introLight.visible=false;introLight.position.set(0,8,14);scene.add(introLight);
+const introState={active:false,done:false,dialogShown:false,friendMoved:false,startedAt:0,starStart:new THREE.Vector3(10,12,15),starEnd:new THREE.Vector3(crystalX+.5,heightAt(crystalX,crystalZ)+2.6,crystalZ+.5)};
+
+/* ---------- CHARACTERS & OBJECTS ---------- */
+function makeHero(color=0x3d8ed4,scale=1,variant="hero"){
+ const g=new THREE.Group();
+ const skin=new THREE.MeshStandardMaterial({color:0xf0c39a});
+ const hair=new THREE.MeshStandardMaterial({color:0x4b2c1b});
+ const bodyMat=new THREE.MeshStandardMaterial({color});
+ const dark=new THREE.MeshStandardMaterial({color:0x2b3b50});
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.64,.64,.64),skin);head.position.y=2.15;
+ const hairm=new THREE.Mesh(new THREE.BoxGeometry(.72,.2,.74),hair);hairm.position.y=2.5;
+ const nose=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.12),skin);nose.position.set(0,-.02,.34);head.add(nose);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.78,1,.52),bodyMat);body.position.y=1.35;
+ const leftArm=new THREE.Mesh(new THREE.BoxGeometry(.18,.72,.18),bodyMat);leftArm.position.set(-.52,1.45,0);
+ const rightArm=leftArm.clone();rightArm.position.x=.52;
+ const leftLeg=new THREE.Mesh(new THREE.BoxGeometry(.24,.76,.24),dark);leftLeg.position.set(-.18,.48,0);
+ const rightLeg=leftLeg.clone();rightLeg.position.x=.18;
+ g.add(head,hairm,body,leftArm,rightArm,leftLeg,rightLeg);
+ g.userData={head,body,leftArm,rightArm,leftLeg,rightLeg,variant,phase:Math.random()*10};
+
+ if(variant==="golden"){ /* robed elder — all cubes */
+  hairm.visible=false;
+  body.geometry=cubeGeo;body.scale.set(.9,1.5,.7);body.position.y=1.1;
+  body.material=new THREE.MeshStandardMaterial({color:0xd8a63c,emissive:0x5a3d00,emissiveIntensity:.25,roughness:.85});
+  leftLeg.visible=false;rightLeg.visible=false;
+  const skirt=new THREE.Mesh(cubeGeo,body.material);skirt.scale.set(1.2,.5,.9);skirt.position.y=.3;g.add(skirt);
+  const hem=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xffe08a,emissive:0x6a4b00,emissiveIntensity:.4}));hem.scale.set(1.26,.14,.96);hem.position.y=.5;g.add(hem);
+  const beard=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xf2ead4}));beard.scale.set(.3,.5,.18);beard.position.set(0,1.75,.3);g.add(beard);
+  // stacked pyramid wizard hat
+  const brim=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xe3b22f,emissive:0x6a4800,emissiveIntensity:.5}));brim.scale.set(1.0,.16,1.0);brim.position.y=2.55;g.add(brim);
+  const hat=new THREE.Mesh(GEO.pyr,new THREE.MeshStandardMaterial({color:0xe3b22f,emissive:0x6a4800,emissiveIntensity:.5}));hat.scale.set(.9,1.3,.9);hat.position.y=3.35;g.add(hat);
+  const staff=new THREE.Mesh(cubeGeo,mat.bark);staff.scale.set(.1,2.6,.1);staff.position.set(.66,1.1,.12);g.add(staff);
+  const orb=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xfff1a5}));orb.scale.setScalar(.3);orb.position.set(.66,2.5,.12);g.add(orb);
+  const ol=new THREE.PointLight(0xffe6a0,2.4,6);ol.position.copy(orb.position);g.add(ol);
+  g.scale.setScalar(scale*1.14);
+ }else if(variant==="cave"){ /* crystalline guardian — all cubes */
+  hairm.visible=false;head.material=new THREE.MeshStandardMaterial({color:0xcdbcff});
+  body.geometry=cubeGeo;body.scale.set(.8,1.5,.62);body.position.y=1.15;
+  body.material=new THREE.MeshStandardMaterial({color:0x4a4b8a,emissive:0x241f66,emissiveIntensity:.5,roughness:.8});
+  leftLeg.visible=false;rightLeg.visible=false;
+  const skirt=new THREE.Mesh(cubeGeo,body.material);skirt.scale.set(1.0,.5,.8);skirt.position.y=.3;g.add(skirt);
+  const hood=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0x5d6ed9,emissive:0x2f2d99,emissiveIntensity:.5}));hood.scale.set(.8,.5,.8);hood.position.y=2.5;g.add(hood);
+  const hoodTip=new THREE.Mesh(GEO.pyr,hood.material);hoodTip.scale.set(.7,.6,.7);hoodTip.position.y=2.95;g.add(hoodTip);
+  const visor=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x9be6ff}));visor.scale.set(.5,.1,.12);visor.position.set(0,2.16,.33);g.add(visor);
+  for(let i=0;i<4;i++){const a=i/4*Math.PI*2;const sh=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xa7d8ff,emissive:0x3aa0ff,emissiveIntensity:1.6}));sh.scale.setScalar(.2+i*.04);sh.rotation.set(.5,.5,0);sh.position.set(Math.cos(a)*.46,1.45+Math.sin(a)*.32,Math.sin(a)*.42-.05);g.add(sh)}
+  const cl=new THREE.PointLight(0x6fd0ff,2.1,6);cl.position.set(0,1.7,0);g.add(cl);
+  g.scale.setScalar(scale*1.06);
+ }else if(variant==="helper"){ /* little forest critter — all cubes */
+  body.visible=false;hairm.visible=false;
+  head.geometry=cubeGeo;head.scale.set(.72,.7,.7);head.position.y=1.5;head.material=new THREE.MeshStandardMaterial({color:0x8fd98a});
+  const torso=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0x6ecf6d,roughness:1}));torso.scale.set(.6,.56,.5);torso.position.y=.95;g.add(torso);
+  const e1=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0x8fd98a}));e1.scale.set(.18,.4,.14);e1.position.set(-.22,1.95,0);e1.rotation.z=-.25;g.add(e1);
+  const e2=e1.clone();e2.position.x=.22;e2.rotation.z=.25;g.add(e2);
+  const eyeL=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x1a1a1a}));eyeL.scale.setScalar(.14);eyeL.position.set(-.15,1.55,.36);g.add(eyeL);
+  const eyeR=eyeL.clone();eyeR.position.x=.15;g.add(eyeR);
+  const tail=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0x8fd98a}));tail.scale.set(.18,.18,.4);tail.position.set(0,.85,-.4);g.add(tail);
+  leftArm.geometry=cubeGeo;rightArm.geometry=cubeGeo;
+  leftArm.material=torso.material;rightArm.material=torso.material;
+  leftArm.scale.set(.16,.34,.16);rightArm.scale.set(.16,.34,.16);
+  leftArm.position.set(-.4,1.0,.05);rightArm.position.set(.4,1.0,.05);
+  leftLeg.scale.set(.18,.3,.18);rightLeg.scale.set(.18,.3,.18);leftLeg.position.set(-.16,.18,0);rightLeg.position.set(.16,.18,0);
+  g.scale.setScalar(scale);
+ }else{
+  g.scale.setScalar(scale);
+ }
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g;
+}
+const hero=makeHero();hero.position.set(0,0,18);scene.add(hero);
+
+function makeAnimal(kind){
+ const g=new THREE.Group();
+ const parts={legs:[],ears:[],tail:null,head:null,body:null,wing:[]};
+ const dark=new THREE.MeshStandardMaterial({color:0x2c2c2c});
+ const claw=new THREE.MeshStandardMaterial({color:0xf0a63a});
+ const B=(sx,sy,sz,x,y,z,m)=>{const b=new THREE.Mesh(cubeGeo,m);b.scale.set(sx,sy,sz);b.position.set(x,y,z);g.add(b);return b};
+ function leg(x,z,h,m){const l=new THREE.Mesh(cubeGeo,m||dark);l.scale.set(.16,h,.16);l.position.set(x,h/2,z);g.add(l);parts.legs.push(l)}
+ if(kind==="sheep"){
+  const wool=new THREE.MeshStandardMaterial({color:0xf3efe4,roughness:1});
+  parts.body=B(1.15,.85,.8,0,.95,0,wool);
+  // wool bumps as cubes
+  for(const p of [[-.5,1.25,.2,.4],[.5,1.2,-.15,.4],[0,1.5,0,.4],[-.3,1.05,-.5,.34],[.4,1.35,.4,.34]]){B(p[3],p[3],p[3],p[0],p[1],p[2],wool)}
+  const dk=new THREE.MeshStandardMaterial({color:0x3a3430});
+  parts.head=B(.44,.5,.5,0,1.02,.62,dk);
+  parts.ears.push(B(.16,.1,.18,-.28,1.12,.58,dk));parts.ears.push(B(.16,.1,.18,.28,1.12,.58,dk));
+  leg(-.32,.28,.48,wool);leg(.32,.28,.48,wool);leg(-.32,-.28,.48,wool);leg(.32,-.28,.48,wool);
+ }else if(kind==="pig"){
+  const pm=new THREE.MeshStandardMaterial({color:0xef8fa2,roughness:1});
+  parts.body=B(1.1,.75,.78,0,.82,0,pm);
+  parts.head=B(.56,.56,.5,0,.92,.58,pm);
+  B(.34,.24,.16,0,.86,.86,new THREE.MeshStandardMaterial({color:0xe07f92}));
+  parts.ears.push(B(.16,.18,.1,-.2,1.18,.5,pm));parts.ears.push(B(.16,.18,.1,.2,1.18,.5,pm));
+  parts.tail=B(.1,.1,.28,0,.95,-.55,pm);
+  leg(-.28,.24,.36,pm);leg(.28,.24,.36,pm);leg(-.28,-.24,.36,pm);leg(.28,-.24,.36,pm);
+ }else if(kind==="chicken"){
+  const wh=new THREE.MeshStandardMaterial({color:0xfaf6ee});
+  parts.body=B(.44,.5,.44,0,.7,0,wh);
+  parts.head=B(.3,.32,.3,0,1.08,.14,wh);
+  B(.1,.16,.24,0,1.32,.14,new THREE.MeshStandardMaterial({color:0xe0473f}));    // comb
+  B(.1,.1,.18,0,1.02,.34,claw);                                                // beak
+  parts.wing.push(B(.1,.34,.36,-.3,.72,0,wh));parts.wing.push(B(.1,.34,.36,.3,.72,0,wh));
+  parts.tail=B(.28,.3,.14,0,.86,-.36,wh);
+  leg(-.13,0,.34,claw);leg(.13,0,.34,claw);
+ }else if(kind==="rabbit"){
+  const wh=new THREE.MeshStandardMaterial({color:0xf2ede8});
+  parts.body=B(.42,.42,.56,0,.52,0,wh);
+  parts.head=B(.34,.36,.34,0,.8,.34,wh);
+  parts.ears.push(B(.12,.52,.1,-.12,1.2,.28,wh));parts.ears.push(B(.12,.52,.1,.12,1.2,.28,wh));
+  parts.tail=B(.18,.18,.18,0,.55,-.42,new THREE.MeshBasicMaterial({color:0xffffff}));
+  leg(-.16,-.06,.22,wh);leg(.16,-.06,.22,wh);leg(-.16,.16,.22,wh);leg(.16,.16,.22,wh);
+ }else{ /* fox */
+  const or=new THREE.MeshStandardMaterial({color:0xe0742e});
+  parts.body=B(.5,.42,.8,0,.6,0,or);
+  parts.head=B(.42,.4,.42,0,.76,.5,or);
+  B(.18,.16,.22,0,.7,.76,dark);                                                // snout
+  parts.ears.push(B(.16,.22,.1,-.16,1.02,.44,or));parts.ears.push(B(.16,.22,.1,.16,1.02,.44,or));
+  parts.tail=B(.26,.26,.6,0,.7,-.62,or);
+  B(.28,.28,.2,0,.7,-.94,new THREE.MeshBasicMaterial({color:0xffffff}));        // tail tip
+  leg(-.2,.24,.4,dark);leg(.2,.24,.4,dark);leg(-.2,-.24,.4,dark);leg(.2,-.24,.4,dark);
+ }
+ g.userData.parts=parts;
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g;
+}
+const animals=[];
+[["sheep",-5,10],["pig",6,15],["chicken",-9,17],["rabbit",13,-2],["pig",-18,18],["fox",18,-10]].forEach(([k,x,z],i)=>{
+ const o=makeAnimal(k);o.position.set(x,heightAt(x,z),z);scene.add(o);animals.push({id:`animal-${i+1}`,o,k,x,z,vx:0,vz:0,name:k,state:"idle",timer:1+i*.4,homeX:x,homeZ:z,reactUntil:0});
+});
+
+const npc=makeHero(0xe1b63f,.92,"golden");npc.position.set(4,heightAt(4,14),14);scene.add(npc);
+const npc2=makeHero(0x8e62d7,.92,"cave");npc2.position.set(-18,heightAt(-18,-1),-1);scene.add(npc2);
+const npc3=makeHero(0x62c97b,.74,"helper");npc3.position.set(-4,heightAt(-4,22),22);scene.add(npc3);
+npc.userData.fcId="golden-friend";npc2.userData.fcId="cave-guardian";npc3.userData.fcId="forest-helper";
+const npcData={
+ "golden-friend":{object:npc,name:"Złoty Przyjaciel"},
+ "cave-guardian":{object:npc2,name:"Strażniczka Jaskini"},
+ "forest-helper":{object:npc3,name:"Mały Pomocnik"}
+};
+const npcStages={
+  goldenFriend: {baseY:0},
+  caveGuardian: {baseY:0},
+  helper: {baseY:0}
+};
+function getNpcLines(id){
+ if(id==="golden-friend"){
+  const foundSomething=state.exploration&&Object.values(state.exploration).some(Boolean);
+  if(state.caveGems>=5) return ["Franek... Serce Świata jest już blisko.","Widzisz, jak wszystko zaczyna świecić?","To twoja chwila. Teraz ten świat należy do Ciebie."];
+  if(state.crystalCollected){
+   const lines=["Franek! Widziałeś to?","To był pierwszy sygnał. Coś tutaj się obudziło.","Teraz pomóż mi rozejrzeć się po świecie."];
+   if(foundSomething)lines.push("Brawo! Widzisz? Ten świat ma jeszcze wiele sekretów.");
+   return lines;
+  }
+  return ["Franek! Widziałeś to?","Coś obudziło nasz świat!","Musimy sprawdzić, co się stało."];
+ }
+ if(id==="cave-guardian"){
+  if(state.caveGems>=5) return ["Kryształy już są na swoim miejscu.","Teraz w środku świata zaczyna się prawdziwa muzyka światła.","Niech Serce Świata zapłonie na nowo."];
+  return ["Witaj, Franku.","Ta jaskinia nie jest zwykła. Zawiera tajemnicę świata.","Zbieraj kryształy i wracaj, gdy będziesz gotowy."];
+ }
+ if(id==="forest-helper"){
+  if(state.foundStars>=5) return ["Widziałeś? Wszystkie skrytki się otworzyły.","To już nie są zwykłe gwiazdki. To światła, które chcą wrócić do środka.","Zobacz, jak ruchem ręki wszystko się zmienia."];
+  return ["Hej, mam małe oczy do skrytek.","Za wodospadem jest tajna ścieżka.","A w jaskini czeka ukryty kryształowy sekret."];
+ }
+ return ["Hej, Franku!","Jesteśmy tu razem."];
+}
+
+/* collectibles */
+const collectibles=[];
+const starMat=new THREE.MeshStandardMaterial({color:0xffe066,emissive:0xffb300,emissiveIntensity:1.3,roughness:.4,metalness:.2});
+const fireflyMat=new THREE.MeshBasicMaterial({color:0xdcff8c});
+function addCollectible(type,x,z){
+ const y=heightAt(x,z)+.8;
+ let mesh;
+ if(type==="star"){
+  mesh=new THREE.Group();
+  // blocky "star" — a plus of glowing gold cubes
+  for(const p of [[0,0,0,.34],[.28,0,0,.2],[-.28,0,0,.2],[0,.28,0,.2],[0,-.28,0,.2],[0,0,.28,.2],[0,0,-.28,.2]]){
+   const c=new THREE.Mesh(cubeGeo,starMat);c.scale.setScalar(p[3]);c.position.set(p[0],p[1],p[2]);mesh.add(c);
+  }
+ }else{
+  mesh=new THREE.Mesh(cubeGeo,fireflyMat);mesh.scale.setScalar(.24);
+ }
+ mesh.position.set(x+.5,y,z+.5);mesh.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(mesh);collectibles.push({mesh,type,x,z,got:false});
+}
+[[-12,1],[-7,3],[8,2],[21,-7],[-22,8],[15,10],[-4,-5],[-16,-16],[2,-24],[24,18]].forEach(p=>addCollectible("star",p[0],p[1]));
+[[-11,2],[-8,5],[-4,1],[7,6],[10,10],[13,6]].forEach(p=>addCollectible("firefly",p[0],p[1]));
+
+const chests=[];
+/* natural stone the player can mine (crosshair + hold) — the decorative "rock" clusters, and now
+   also rubble piles blocking exploration sites. Kept separate from structural stone
+   (shrine/cave/heart pillars), which is never diggable. Declared early: addTntSecret() (below)
+   already needs to push into it at module-init time. */
+const diggableRocks=[];
+const chestBaseMat=new THREE.MeshStandardMaterial({color:0x7c4a28,roughness:.9});
+function addChest(x,z,reward){
+ const g=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.BoxGeometry(1.15,.5,.8),chestBaseMat);base.position.y=.25;
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(1.17,.3,.84),chestBaseMat);lid.position.set(0,.6,0);lid.rotation.x=-.12;
+ const lock=new THREE.Mesh(GEO.leafBox,mat.gold);lock.scale.set(.16,.22,.1);lock.position.set(0,.4,.42);
+ const band1=new THREE.Mesh(GEO.leafBox,mat.gold);band1.scale.set(.09,.95,.86);band1.position.set(-.4,.42,0);
+ const band2=band1.clone();band2.position.x=.4;
+ g.add(base,lid,lock,band1,band2);g.position.set(x+.5,heightAt(x,z)+.1,z+.5);g.rotation.y=(Math.random()-.5)*.6;
+ g.userData={opened:false,reward,lid};g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ scene.add(g);const chestObj={g,x,z,reward};chests.push(chestObj);return chestObj;
+}
+addChest(9,5,{wood:2,stone:5,stars:1});   // on the route from the clearing toward the cave — the campfire stone
+addChest(-17,-16,{wood:4,stone:3,stars:1});
+addChest(23,-12,{wood:5,stone:4,crystal:1,stars:2});
+
+/* ---------- TNT protected zones — never destructible, never placeable inside ---------- */
+const TNT_SAFE_ZONES=[
+ {x:heartPos.x,z:heartPos.z,r:6},           // Serce Świata
+ {x:crystalShrine.position.x,z:crystalShrine.position.z,r:6}, // kryształowy shrine
+ {x:18,z:6,r:5}                              // wejście do jaskini
+];
+function inTntSafeZone(x,z){return TNT_SAFE_ZONES.some(s=>Math.hypot(x-s.x,z-s.z)<s.r)}
+
+/* ---------- BLOCKED SITES: a rubble pile hiding a reward — clear it by DIGGING (hold E) or TNT.
+   Both paths already exist and both already iterate `diggableRocks`, so the rubble pile IS just
+   one more diggableRocks entry (siteRef tag) — no second destruction system, one source of truth.
+   Never required to finish the main story. */
+const tntSecrets=[];
+function addTntSecret(x,z,kind,reward,opts){
+ opts=opts||{};
+ const gy=heightAt(Math.round(x),Math.round(z));
+ const rubbleGroup=new THREE.Group();rubbleGroup.position.set(x+.5,gy,z+.5);
+ const rubbleSpots=[[0,.3,0,.8,.6,.8],[-.3,.25,.2,.5,.5,.5],[.35,.28,-.15,.55,.55,.5],[0,.75,0,.5,.4,.5]];
+ for(let i=0;i<rubbleSpots.length;i++){
+  const o=rubbleSpots[i];
+  const rb=new THREE.Mesh(cubeGeo,i%2?mat.stone2:mat.dirt);
+  rb.scale.set(o[3],o[4],o[5]);rb.position.set(o[0],o[1],o[2]);rb.castShadow=true;rb.receiveShadow=true;
+  rubbleGroup.add(rb);
+ }
+ rubbleGroup.traverse(o=>{o.userData.mineGroup=rubbleGroup});
+ scene.add(rubbleGroup);
+ const s={x,z,kind,reward,rubbleGroup,revealed:false,chest:null,tier:opts.tier||"secret",message:opts.message,color:opts.color,expId:opts.expId};
+ if(kind==="chest"){s.chest=addChest(x,z,reward);s.chest.g.visible=false;}
+ diggableRocks.push({g:rubbleGroup,x,z,mined:false,siteRef:s});
+ tntSecrets.push(s);
+ return s;
+}
+/* silent=true is used to restore an already-revealed secret from a save, with no fanfare */
+function revealTntSecret(s,silent){
+ if(s.revealed)return;
+ s.revealed=true;
+ if(s.rubbleGroup.parent)scene.remove(s.rubbleGroup);
+ if(s.kind==="chest"){
+  s.chest.g.visible=!s.chest.g.userData.opened;
+ }else if(s.kind==="star"){
+  addCollectible("star",s.x,s.z);
+ }else if(s.kind==="crystals"){
+  state.crystals+=(s.reward&&s.reward.crystals)||2;
+ }
+ if(s.expId)state.exploration[s.expId]=true;
+ if(silent)return;
+ const gy=heightAt(Math.round(s.x),Math.round(s.z));
+ const big=s.tier==="big";
+ toast(s.message||(s.kind==="chest"?"💥 Odsłonięto ukrytą komnatę!":"💥 Odsłonięto sekretny skarb!"));
+ burst(s.x+.5,s.z+.5,{y:gy+.7,color:s.color||0xffe066,count:big?40:26,up:.12,strength:big?12:8});
+ Sound.secret();
+ if(big){
+  /* WOW #2: a real "the world reacted" moment for the two biggest reveals (secret passage /
+     hidden chamber) — same camera-shake + screen-flash machinery TNT already uses. */
+  camShakeMag=Math.max(camShakeMag,0.3);
+  const fl=document.createElement("div");
+  fl.style=`position:fixed;inset:0;background:radial-gradient(circle,#fff6d6ee,${"#"+(s.color||0xffe066).toString(16).padStart(6,"0")}66 45%,transparent 75%);z-index:45;pointer-events:none;transition:opacity .5s`;
+  document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),750);
+  setTimeout(()=>burst(s.x+.5,s.z+.5,{y:gy+1.1,color:s.color||0xffe066,count:22,up:.16,strength:8,noLight:true}),260);
+ }
+ saveState();updateHUD();checkMain();
+}
+addTntSecret(14,-20,"chest",{wood:3,stone:3,crystal:1,stars:1});
+addTntSecret(-14,20,"star",null);
+
+/* ---------- PASS 5: WORLD EXPLORATION — ~10 points of interest reusing existing systems
+   (chests, addTntSecret rubble reveal, addCollectible, addDecor, makeTree) so there is no second
+   world/quest system — just more content plugged into the same ones. ---------- */
+
+/* generic "walk up to it" reward markers (grove / stone circle / lookout / the great secret) —
+   no new HUD, no quest marker: reaching the spot itself is the discovery. */
+const proximitySites=[];
+function addProximitySite(id,x,z,range,opts){proximitySites.push({id,x,z,range,opts:opts||{}})}
+function updateExploration(){
+ for(const s of proximitySites){
+  if(state.exploration[s.id])continue;
+  if(Math.hypot(hero.position.x-(s.x+.5),hero.position.z-(s.z+.5))<s.range){
+   state.exploration[s.id]=true;
+   const o=s.opts,gy=heightAt(Math.round(s.x),Math.round(s.z));
+   if(o.stars)state.stars+=o.stars;
+   if(o.crystals)state.crystals+=o.crystals;
+   burst(s.x+.5,s.z+.5,{y:gy+(o.dy||1),color:o.color||0xffe066,count:o.count||24,up:.12,strength:o.strength||8});
+   Sound[o.sound||"secret"]();
+   toast(o.toast||"✨ Coś odkryłeś!");
+   if(o.big){
+    /* WOW #3: the great secret gets the same shake+flash treatment as the other big moments */
+    camShakeMag=Math.max(camShakeMag,0.32);
+    const fl=document.createElement("div");
+    fl.style="position:fixed;inset:0;background:radial-gradient(circle,#fff3c2ee,#ffe06666 45%,transparent 75%);z-index:45;pointer-events:none;transition:opacity .55s";
+    document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),800);
+   }
+   saveState();updateHUD();checkMain();
+  }
+ }
+}
+
+/* 1. 🏚️ STARA CHATKA — small ruined hut with a chest inside, far from the base */
+(function(){
+ const x=18,z=-23,ruinMat=new THREE.MeshStandardMaterial({color:0x7d7264,roughness:1});
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(Math.abs(dx)===1||Math.abs(dz)===1){
+  if(dx===1&&dz===0)continue; // doorway gap
+  const h=heightAt(x+dx,z+dz);
+  const wall=new THREE.Mesh(cubeGeo,ruinMat);wall.position.set(x+dx+.5,h+.5,z+dz+.5);wall.castShadow=true;wall.receiveShadow=true;scene.add(wall);
+ }
+ const g0=heightAt(x,z);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(3.4,.2,3.4),mat.bark);roof.position.set(x+.5,g0+1.55,z+.5);roof.rotation.z=.18;roof.castShadow=true;scene.add(roof);
+ const table=new THREE.Mesh(cubeGeo,mat.bark);table.scale.set(.9,.5,.6);table.position.set(x+.5,g0+.25,z+.5);scene.add(table);
+ const c=addChest(x,z-1,{wood:2,stone:3,stars:1,msg:"📦 Znalazłeś starą skrzynię! Wygląda na to, że ktoś tu mieszkał..."});
+ c.onOpen=()=>{state.exploration.oldCabin=true};
+})();
+
+/* 2. ⛏️ ZAWALONA KOPALNIA — timber+stone entrance, blocked by rubble (dig or TNT), small reward room */
+(function(){
+ const x=25,z=22,frameMat=mat.bark;
+ const g0=heightAt(x,z);
+ const postL=new THREE.Mesh(cubeGeo,frameMat);postL.scale.set(.3,2.2,.3);postL.position.set(x-.9,g0+1.1,z+.5);scene.add(postL);
+ const postR=postL.clone();postR.position.x=x+1.9;scene.add(postR);
+ const lintel=new THREE.Mesh(cubeGeo,frameMat);lintel.scale.set(3.2,.3,.3);lintel.position.set(x+.5,g0+2.2,z+.5);scene.add(lintel);
+ for(const o of [[-1.6,.4,-.4],[2.3,.5,.3],[-1.3,1.3,.5]]){const rk=new THREE.Mesh(cubeGeo,mat.stone2);rk.scale.set(.7,.6,.7);rk.position.set(x+o[0],g0+o[1],z+o[2]);rk.castShadow=true;scene.add(rk)}
+ addTntSecret(x,z,"chest",{wood:1,stone:3,crystal:1,stars:1,msg:"⛏️ Skarb zawalonej kopalni!"},{message:"⛏️ Kopalnia oczyszczona!",expId:"mine"});
+})();
+
+/* 3. 🌉 RZEKA + WYSPA — a small mound in the existing lake; the crafted bridge (PASS 3) now spans to it */
+(function(){
+ const x=-15,z=12,gy=heightAt(x,z);
+ for(const o of [[0,0],[1,0],[0,1],[1,1]]){const b=new THREE.Mesh(cubeGeo,mat.sand);b.position.set(x+o[0]+.5,gy+.5,z+o[1]+.5);b.castShadow=true;b.receiveShadow=true;scene.add(b)}
+ const rock=new THREE.Mesh(cubeGeo,mat.stone2);rock.scale.set(.6,.7,.6);rock.position.set(x+.3,gy+1.3,z+.3);rock.castShadow=true;scene.add(rock);
+ const petal=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xffcf3d,roughness:.85}));petal.scale.setScalar(.16);petal.position.set(x+1.3,gy+1.4,z+.6);scene.add(petal);
+ const c=addChest(x+.5,z+.5,{wood:2,stars:1,msg:"🏝️ Skrzynia na wyspie!"});
+ c.onOpen=()=>{state.exploration.island=true};
+})();
+
+/* 4. 🌲 TAJEMNICZY GAJ — a denser knot of trees around a glowing crystal (walk close = discover) */
+(function(){
+ const x=-16,z=-22;
+ [[0,1],[1,-1],[-1,-1],[1,1],[-2,0]].forEach(o=>makeTree(x+o[0],z+o[1],(Math.abs(o[0]+o[1]))%3));
+ const gy=heightAt(x,z);
+ const shard=new THREE.Mesh(cubeGeo,mat.crystal);shard.scale.set(.3,.7,.3);shard.rotation.y=.4;shard.position.set(x+.5,gy+.6,z+.5);scene.add(shard);
+ const gl=new THREE.PointLight(0x7fe6ff,3,7);gl.position.set(x+.5,gy+1,z+.5);scene.add(gl);
+ addProximitySite("grove",x,z,2.4,{stars:1,color:0x7fe6ff,sound:"secret",toast:"✨ Coś tutaj świeci... +1 ⭐",strength:7});
+})();
+
+/* 5. 🪨 TAJNE PRZEJŚCIE — rock wall hiding a small room; one of the biggest "WOW"s */
+(function(){
+ const x=17,z=-25,gy=heightAt(x,z);
+ for(const o of [[-1,0,0],[1,0,0],[0,0,-1],[-1,0,-1],[1,0,-1]]){const b=new THREE.Mesh(cubeGeo,mat.stone);b.position.set(x+o[0]+.5,gy+.5,z+o[2]+.5);b.scale.set(1,2,1);b.position.y=gy+1;b.castShadow=true;b.receiveShadow=true;scene.add(b)}
+ addTntSecret(x,z,"chest",{wood:2,stone:2,crystal:1,stars:1,msg:"✨ TAJNE PRZEJŚCIE!"},{message:"✨ TAJNE PRZEJŚCIE!",tier:"big",color:0xffe066,expId:"secretPassage"});
+})();
+
+/* 6. 🗿 STARY KAMIENNY KRĄG — a ring of pillars around an empty pedestal; walk to the middle */
+(function(){
+ const x=-20,z=24,gy=heightAt(x,z);
+ for(let i=0;i<6;i++){
+  const a=i/6*Math.PI*2,px=x+.5+Math.cos(a)*2.1,pz=z+.5+Math.sin(a)*2.1;
+  for(let k=0;k<3;k++){const b=new THREE.Mesh(cubeGeo,mat.stone2);b.scale.set(.5,.5,.5);b.position.set(px,gy+.25+k*.5,pz);b.castShadow=true;scene.add(b)}
+ }
+ const pedestal=new THREE.Mesh(cubeGeo,mat.stone);pedestal.scale.set(1,.4,1);pedestal.position.set(x+.5,gy+.2,z+.5);pedestal.receiveShadow=true;scene.add(pedestal);
+ addProximitySite("stoneCircle",x,z,2.6,{stars:1,color:0xd8d8e0,sound:"secret",toast:"🗿 Co tu kiedyś było? ...+1 ⭐"});
+})();
+
+/* 7. 💎 UKRYTA KOMNATA — bigger, moodier crystal room behind rubble */
+(function(){
+ const x=10,z=-25,gy=heightAt(x,z);
+ for(const o of [[-1,-1],[1,-1],[0,-1],[-1,0],[1,0]]){const b=new THREE.Mesh(cubeGeo,mat.stone2);b.scale.set(1,2.2,1);b.position.set(x+o[0]+.5,gy+1.1,z+o[1]+.5);b.castShadow=true;scene.add(b)}
+ addTntSecret(x,z,"crystals",{crystals:3},{message:"💎 UKRYTA KOMNATA! +3 kryształy",tier:"big",color:0x4fd8ff,expId:"hiddenChamber"});
+})();
+
+/* 8. 🌊 WODOSPAD / PUNKT WIDOKOWY — a small stacked lookout ledge above the falls */
+(function(){
+ const x=-19,z=13,gy=heightAt(x,z);
+ for(const o of [[0,0,0],[1,0,0],[0,0,1],[1,0,1]]){const b=new THREE.Mesh(cubeGeo,mat.stone2);b.position.set(x+o[0]+.5,gy+.5,z+o[1]+.5);b.castShadow=true;b.receiveShadow=true;scene.add(b)}
+ addProximitySite("lookout",x,z,2.2,{stars:1,color:0xffe6a0,sound:"secret",toast:"🌊 Piękny widok! +1 ⭐",dy:1.6});
+})();
+
+/* 9. 🧰 MAŁY OBOZOWISKO — an abandoned camp: cold fire pit, tent, chest */
+(function(){
+ const x=-25,z=-15,gy=heightAt(x,z);
+ const logA=new THREE.Mesh(cubeGeo,mat.bark);logA.scale.set(1,.18,.2);logA.rotation.y=.5;logA.position.set(x+.5,gy+.1,z+.5);scene.add(logA);
+ const logB=logA.clone();logB.rotation.y=-.5;scene.add(logB);
+ for(let i=0;i<5;i++){const a=i/5*Math.PI*2;const rk=new THREE.Mesh(cubeGeo,mat.stone2);rk.scale.set(.26,.2,.26);rk.position.set(x+.5+Math.cos(a)*.65,gy+.1,z+.5+Math.sin(a)*.65);scene.add(rk)}
+ const tent=new THREE.Mesh(new THREE.ConeGeometry(1.1,1.3,4),mat.wool);tent.rotation.y=Math.PI/4;tent.position.set(x+2,gy+.65,z+1);tent.castShadow=true;scene.add(tent);
+ const c=addChest(x+1.6,z-.8,{wood:3,stone:2,stars:1,msg:"🧰 Opuszczone obozowisko... ktoś tu był przed Tobą."});
+ c.onOpen=()=>{state.exploration.campsite=true};
+})();
+
+/* 10. 🌟 WIELKI SEKRET — deliberately unmarked: no minimap dot, no golden path, no quest marker.
+   Tucked just past the waterfall, only found by actually walking behind it. */
+addProximitySite("greatSecret",-21,11,2.2,{stars:2,crystals:1,color:0xffe066,sound:"heart",toast:"🌟 ODKRYŁEŚ WIELKI SEKRET!",count:46,strength:14,dy:1.2,big:true});
+
+/* build spot + decorations */
+const buildSpot=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x7be08a,transparent:true,opacity:.35}));
+buildSpot.scale.set(5,.2,5);buildSpot.position.set(0,3.02,14);scene.add(buildSpot);
+
+const flowerMats=[0xff5a7f,0xffcf3d,0xf7f4ee,0x9b6bff,0xff8a3d].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}));
+function addDecor(name,x,z,gy){
+ const y=gy!=null?gy:heightAt(Math.round(x),Math.round(z));
+ let m;
+ if(name==="flower"){
+  m=new THREE.Group();
+  const stem=new THREE.Mesh(cubeGeo,mat.leaf3);stem.scale.set(.07,.5,.07);stem.position.y=.25;m.add(stem);
+  const fm=flowerMats[(worldRng()*flowerMats.length)|0];
+  // plus-shaped bloom of cubes
+  for(const p of [[0,.5,0],[.14,.5,0],[-.14,.5,0],[0,.5,.14],[0,.5,-.14],[0,.62,0]]){const pt=new THREE.Mesh(cubeGeo,fm);pt.scale.setScalar(.14);pt.position.set(p[0],p[1],p[2]);m.add(pt)}
+  const core=new THREE.Mesh(cubeGeo,mat.gold);core.scale.setScalar(.13);core.position.y=.5;m.add(core);
+ }else if(name==="lamp"){
+  m=new THREE.Group();const p=new THREE.Mesh(cubeGeo,mat.bark);p.scale.set(.12,1.4,.12);p.position.y=.7;
+  const s=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe6a0}));s.scale.setScalar(.34);s.position.y=1.5;
+  const ll=new THREE.PointLight(0xffdd99,3,7);ll.position.y=1.5;m.add(p,s,ll);
+ }else if(name==="mushroom"){
+  m=new THREE.Group();
+  const cap=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:worldRng()<.5?0xd0453c:0xe58b4a}));cap.scale.set(.46,.22,.46);cap.position.y=.42;
+  const stem=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xf2ece0}));stem.scale.set(.16,.4,.16);stem.position.y=.2;
+  m.add(stem,cap);
+  for(const d of [[-.12,.44,.1],[.13,.44,-.08]]){const dot=new THREE.Mesh(cubeGeo,mat.foam);dot.scale.setScalar(.09);dot.position.set(d[0],d[1],d[2]);m.add(dot)}
+ }else if(name==="rock"){
+  m=new THREE.Group();
+  const n=2+((worldRng()*3)|0);
+  for(let i=0;i<n;i++){
+   const r=new THREE.Mesh(cubeGeo,i%2?mat.stone:mat.stone2);
+   const sx=.3+worldRng()*.45, sy=.28+worldRng()*.4, sz=.3+worldRng()*.45;
+   r.scale.set(sx,sy,sz);r.position.set((worldRng()-.5)*.9,sy*.5,(worldRng()-.5)*.9);
+   r.rotation.y=(worldRng()*4|0)*Math.PI/2;m.add(r);
+   if(worldRng()<.6){const moss=new THREE.Mesh(cubeGeo,mat.moss);moss.scale.set(sx*.9,.1,sz*.9);moss.position.set(r.position.x,sy+.05,r.position.z);m.add(moss)}
+  }
+ }else if(name==="bush"){
+  m=new THREE.Group();
+  for(const p of [[0,.32,0,.62],[-.34,.26,.12,.42],[.32,.28,-.16,.44],[.06,.6,.05,.4]]){const b=new THREE.Mesh(cubeGeo,worldRng()<.5?mat.leaf:mat.leaf3);b.scale.setScalar(p[3]);b.position.set(p[0],p[1],p[2]);m.add(b)}
+  if(worldRng()<.5)for(const bp of [[-.2,.4,.2],[.25,.35,-.1],[.05,.55,.25]]){const berry=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xd23b57}));berry.scale.setScalar(.09);berry.position.set(bp[0],bp[1],bp[2]);m.add(berry)}
+ }else{ // grassPatch — short blade blocks
+  m=new THREE.Group();for(let i=0;i<4;i++){const blade=new THREE.Mesh(cubeGeo,mat.leaf2);blade.scale.set(.09,.35+worldRng()*.25,.09);blade.position.set((worldRng()-.5)*.5,.18,(worldRng()-.5)*.5);m.add(blade)}
+ }
+ m.position.set(x+.5,y,z+.5);m.rotation.y=(worldRng()*4|0)*Math.PI/2;m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(m);
+ if(name==="rock"){
+  m.traverse(o=>{o.userData.mineGroup=m});
+  diggableRocks.push({g:m,x,z,mined:false});
+ }
+ return m;
+}
+// clustered scatter across the world
+const decorKinds=["flower","flower","mushroom","rock","bush","grassPatch","grassPatch"];
+for(const [cx,cz] of [[-10,9],[-22,13],[-16,8],[-4,-8],[3,-18],[8,18],[21,-12],[19,4],[-7,18],[-12,-3],[21,9],[-9,1],[-21,0],[12,-8],[16,16],[-24,-10],[6,10],[-3,-3],[23,-4],[10,6],[-13,17]]){
+ const clusterN=1+((worldRng()*3)|0);
+ for(let k=0;k<clusterN;k++){
+  const x=cx+(worldRng()-.5)*2.4, z=cz+(worldRng()-.5)*2.4;
+  if(Math.hypot(x+15,z-6)<8) continue;
+  if(Math.hypot(x,z-14)<3) continue;
+  if(Math.hypot(x,z)<6) continue;        // keep Serce Świata clear
+  if(Math.hypot(x+1,z+18)<4) continue;   // keep crystal shrine clear
+  addDecor(decorKinds[(worldRng()*decorKinds.length)|0],x,z);
+ }
+}
+
+/* ---------- SECRETS: optional hidden spots, revealed only up close ----------
+   Each found secret gives +1 gwiazdka (uses existing star state, no new system).
+   The first one sits right by the Polana Startowa so a wandering child stumbles on it. */
+const secretLocations=[
+ {x:8,z:22,starter:true}, // just off the start clearing — reward for looking around
+ {x:-22,z:8},             // tucked past the waterfall
+ {x:-11,z:-18},           // deep forest hollow
+ {x:24,z:-16},            // behind the mountain shoulder
+ {x:-25,z:16}             // far grove corner
+];
+const secretMarkers=[];
+for(const spot of secretLocations){
+ const gy=heightAt(Math.round(spot.x),Math.round(spot.z));
+ // cover it with a little nook so it reads as a place, not a beacon
+ addDecor("rock",spot.x-0.6,spot.z);
+ addDecor("bush",spot.x+0.5,spot.z+0.4);
+ addDecor(spot.starter?"flower":"mushroom",spot.x,spot.z-0.5);
+ if(spot.starter){addDecor("bush",spot.x-0.4,spot.z-0.5);addDecor("rock",spot.x+0.6,spot.z-0.3);}
+ const glint=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xfff2a5,emissive:0xffd45a,emissiveIntensity:1.6,transparent:true,opacity:0}));
+ glint.scale.setScalar(.26);glint.position.set(spot.x+.5,gy+.5,spot.z+.5);scene.add(glint);
+ const halo=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe8ad,transparent:true,opacity:0}));
+ halo.scale.set(1.1,.06,1.1);halo.position.set(spot.x+.5,gy+.06,spot.z+.5);scene.add(halo);
+ secretMarkers.push({spot,marker:glint,halo,found:false,range:spot.starter?11:7});
+}
+function updateSecrets(){
+ for(const s of secretMarkers){
+  const d=Math.hypot(hero.position.x-(s.spot.x+.5),hero.position.z-(s.spot.z+.5));
+  const near=d<s.range && !fcInCave && !s.found;
+  const target=near?Math.max(0,1-(d-2)/(s.range-3)):0;
+  s.marker.material.opacity += (target*0.9 - s.marker.material.opacity)*0.1;
+  s.halo.material.opacity += (target*0.5 - s.halo.material.opacity)*0.1;
+  s.marker.rotation.y+=0.03;s.marker.position.y=heightAt(Math.round(s.spot.x),Math.round(s.spot.z))+.5+Math.sin(t*3+s.spot.x)*.08;
+  if(d<2.2 && !s.found){
+   s.found=true;s.marker.visible=false;s.halo.visible=false;
+   state.stars++;state.foundStars++;
+   Sound.secret();
+   burst(s.spot.x+.5,s.spot.z+.5,{y:s.marker.position.y,color:0xffe08a,count:24,up:.14,strength:7});
+   toast("🍀 Znalazłeś sekret! +⭐");
+   saveState(false);updateHUD();
+  }
+ }
+}
+
+const landmarks=[];
+function addLandmarkLabel(x,z,text,opts){
+ const label=document.createElement("div");
+ label.className="landmarkLabel";
+ label.textContent=text;
+ document.getElementById("hud").appendChild(label);
+ landmarks.push({x,z,el:label,heart:Boolean(opts&&opts.heart)});
+}
+addLandmarkLabel(-15,6,"Rzeka");
+addLandmarkLabel(0,15,"Polana Startowa");
+addLandmarkLabel(-20,-15,"Las");
+addLandmarkLabel(-18,7,"Wodospad");
+addLandmarkLabel(18,6,"Jaskinia");
+addLandmarkLabel(-1,-18,"Tajemnicza Polana");
+addLandmarkLabel(17,-16,"Góra");
+addLandmarkLabel(0,0,"Serce Świata",{heart:true});
+const _lmv=new THREE.Vector3();
+function updateLandmarks(){
+ for(const l of landmarks){
+  const inCave=(typeof fcInCave!=="undefined")&&fcInCave;
+  if(inCave||(l.heart&&!heart.visible)){l.el.style.opacity="0";continue}
+  _lmv.set(l.x+.5,heightAt(Math.round(l.x),Math.round(l.z))+3.4,l.z+.5);
+  _lmv.project(camera);
+  if(_lmv.z>1||Math.abs(_lmv.x)>1.05||_lmv.y<-1.05||_lmv.y>1.08){l.el.style.opacity="0";continue}
+  l.el.style.left=((_lmv.x*0.5+0.5)*100).toFixed(1)+"%";
+  l.el.style.top=((-_lmv.y*0.5+0.5)*100).toFixed(1)+"%";
+  l.el.style.opacity=l.heart?"1":"0.8";
+ }
+}
+
+/* ---------- GAME STATE ---------- */
+const SAVE_VERSION=1;
+const activityDefinitions={
+ exploreWorld:{category:true,title:"Eksploruj świat",goal:"Zobacz, co znajduje się za wzgórzem.",condition:"meetGoldenFriend + enterCave",reward:{}},
+ gatherResources:{category:true,title:"Zbieraj surowce",goal:"Znajdź drewno, kamień i inne materiały.",condition:"collectWood + collectFireflies",reward:{}},
+ buildThings:{category:true,title:"Buduj",goal:"Zbuduj coś własnego.",condition:"buildHouse + buildBridge",reward:{}},
+ growBase:{category:true,title:"Rozwijaj swoją bazę",goal:"Stwórz przytulne miejsce dla Franka.",condition:"buildHouse + buildCampfire + buildLantern",reward:{}},
+ exploreCaveWorld:{category:true,title:"Eksploruj jaskinię",goal:"Sprawdź, co kryje się pod ziemią.",condition:"enterCave + collectCaveGems",reward:{}},
+ discoverAnimals:{category:true,title:"Odkrywaj świat i zwierzęta",goal:"Rozejrzyj się po świecie i poznaj jego mieszkańców.",condition:"explore freely",reward:{}},
+ petAnimal:{title:"Pogłaszcz zwierzę",goal:"Podejdź do zwierzęcia i pogłaszcz je.",condition:"animalInteracted",reward:{}},
+ findSecrets:{category:true,title:"Znajduj sekrety",goal:"Rozejrzyj się. Nie wszystko widać od razu.",condition:"collectStars + openChest",reward:{}},
+ collectSurfaceCrystal:{title:"Znajdź magiczny kryształ",goal:"Zbierz kryształ na powierzchni.",condition:"crystalCollected",reward:{}},
+ meetGoldenFriend:{title:"Poznaj Złotego Przyjaciela",goal:"Porozmawiaj z NPC.",condition:"npcMet",reward:{}},
+ collectWood:{title:"Zbierz 5 drewna",goal:"Zbierz drewno w lesie.",condition:"wood >= 5",reward:{}},
+ buildHouse:{title:"Zbuduj domek",goal:"Dostarcz drewno na polanę.",condition:"house",reward:{}},
+ collectFireflies:{title:"Znajdź 3 robaczki",goal:"Zbierz świecące robaczki.",condition:"fireflies >= 3",reward:{}},
+ openChest:{title:"Otwórz skrzynię",goal:"Znajdź skrzynię ze skarbem.",condition:"openedChests.length > 0",reward:{}},
+ enterCave:{title:"Wejdź do jaskini",goal:"Odkryj wejście do jaskini.",condition:"enteredCave",reward:{}},
+ collectCaveGems:{title:"Zbierz kryształy jaskini",goal:"Zbierz 5 kryształów w jaskini.",condition:"caveGems >= 5",reward:{}},
+ buildCampfire:{title:"Zbuduj ognisko",goal:"Stwórz ognisko z materiałów.",condition:"campfire",reward:{}},
+ collectStars:{title:"Znajdź 5 gwiazdek",goal:"Zbierz gwiazdki.",condition:"foundStars >= 5",reward:{}},
+ buildLantern:{title:"Zbuduj lampę",goal:"Stwórz lampę.",condition:"lanterns >= 1",reward:{}},
+ buildBridge:{title:"Zbuduj most",goal:"Zbuduj most nad wodą.",condition:"bridge",reward:{}},
+ completeAdventure:{title:"Ukończ przygodę",goal:"Ukończ wszystkie obecne misje.",condition:"main >= 10",reward:{}}
+};
+const storyProgression={
+  0:{icon:"✨",title:"Gwiazda wstaje nad światem",detail:"Patrz w górę, gdy zacznie się przygoda."},
+  1:{icon:"🧑",title:"Złoty Przyjaciel zauważa znak",detail:"Porozmawiaj z NPC przy polanie."},
+  2:{icon:"🌲",title:"Drewno i świat są pełne życia",detail:"Zbierz drewno albo wejdź w świat i odkrywaj."},
+  3:{icon:"🏠",title:"Zbuduj bazę",detail:"Dostarcz drewno i zrób domek."},
+  4:{icon:"🔥",title:"Rozpal ognisko",detail:"W plecaku stwórz ognisko."},
+  5:{icon:"🕳️",title:"Jaskinia czeka",detail:"Znajdź wejście do tunelu."},
+  6:{icon:"💎",title:"Kryształy przyciągają światło",detail:"Zbierz 5 kryształów w jaskini."},
+  7:{icon:"⭐",title:"Sekrety świata",detail:"Szukaj gwiazdek i nieznanych miejsc."},
+  8:{icon:"🏮",title:"Rozświetl bazę",detail:"Stwórz lampę, żeby wszystko zaświeciło."},
+  9:{icon:"❤️",title:"Serce Świata się budzi",detail:"Połącz wszystkie znaki i aktywuj tajemnicę."},
+  10:{icon:"⭐",title:"Świat jest twój",detail:"Teraz możesz grać swobodnie."}
+};
+function createActivities(){
+ const activities={};
+ for(const [id,definition] of Object.entries(activityDefinitions))activities[id]={id,status:"available",condition:definition.condition,goal:definition.goal,reward:{...definition.reward},category:Boolean(definition.category)};
+ return activities;
+}
+const defaultState={saveVersion:SAVE_VERSION,stars:0,crystals:0,wood:0,stone:0,berries:0,lanterns:0,bridge:false,house:false,campfire:false,npcMet:false,animalInteracted:false,enteredCave:false,main:0,foundStars:0,fireflies:0,caveGems:0,crystalCollected:false,introSeen:false,heartActivated:false,builtBlock:false,materials:{grass:0,dirt:0,sand:0,glass:0},tnt:0,tntSecretsRevealed:[],dugColumns:{},exploration:{oldCabin:false,mine:false,island:false,grove:false,secretPassage:false,stoneCircle:false,hiddenChamber:false,lookout:false,campsite:false,greatSecret:false},removedTrees:[],collectedItems:[],collectedBerries:[],openedChests:[],minedRocks:[],placedBlocks:[],activities:createActivities(),activeActivity:null};
+const activityGroups={
+ exploreWorld:{icon:"🌲",children:["meetGoldenFriend","enterCave"]},
+ gatherResources:{icon:"⛏️",children:["collectWood","collectFireflies"]},
+ buildThings:{icon:"🏠",children:["buildHouse","buildBridge"]},
+ growBase:{icon:"🔥",children:["buildHouse","buildCampfire","buildLantern"]},
+ exploreCaveWorld:{icon:"🕳️",children:["enterCave","collectCaveGems"]},
+ discoverAnimals:{icon:"🐑",children:["petAnimal"]},
+ findSecrets:{icon:"⭐",children:["collectStars","openChest"]}
+};
+/* ---------- SAVE / LOAD ---------- */
+function migrateSave(oldState){
+ const source=oldState&&typeof oldState==="object"?oldState:{};
+ const migrated={...defaultState,...source,saveVersion:SAVE_VERSION};
+ if(!Object.prototype.hasOwnProperty.call(source,"caveGems"))migrated.caveGems=(migrated.main>=7||migrated.crystals>=6)?5:0;
+ if(!Object.prototype.hasOwnProperty.call(source,"npcMet"))migrated.npcMet=migrated.main>1;
+ if(typeof migrated.animalInteracted!=="boolean")migrated.animalInteracted=false;
+ if(!Object.prototype.hasOwnProperty.call(source,"enteredCave"))migrated.enteredCave=migrated.main>6;
+ if(!Object.prototype.hasOwnProperty.call(source,"introSeen"))migrated.introSeen=Boolean(migrated.crystalCollected)||migrated.main>0;
+ if(typeof migrated.introSeen!=="boolean")migrated.introSeen=false;
+ if(!Object.prototype.hasOwnProperty.call(source,"heartActivated"))migrated.heartActivated=migrated.main>=10;
+ if(typeof migrated.heartActivated!=="boolean")migrated.heartActivated=false;
+ /* legacy 4.0 saves stored only `main` — backfill the flags guidanceStage() needs so deep saves resume at the right step */
+ {
+  const m=Number(migrated.main)||0;
+  if(!Object.prototype.hasOwnProperty.call(source,"crystalCollected")&&m>0)migrated.crystalCollected=true;
+  if(!Object.prototype.hasOwnProperty.call(source,"npcMet")&&m>1)migrated.npcMet=true;
+  if(!Object.prototype.hasOwnProperty.call(source,"house")&&m>3)migrated.house=true;
+  if(!Object.prototype.hasOwnProperty.call(source,"campfire")&&m>4)migrated.campfire=true;
+  if(!Object.prototype.hasOwnProperty.call(source,"enteredCave")&&m>5)migrated.enteredCave=true;
+  if(m>7&&(migrated.foundStars||0)<1)migrated.foundStars=5;
+  if(m>=10)migrated.heartActivated=true;
+  if(!Object.prototype.hasOwnProperty.call(source,"builtBlock")&&m>3)migrated.builtBlock=true;
+ }
+ for(const key of ["removedTrees","collectedItems","collectedBerries","openedChests","minedRocks","placedBlocks","tntSecretsRevealed"]){
+  if(!Array.isArray(migrated[key]))migrated[key]=[];
+ }
+ for(const key of ["stars","crystals","wood","stone","berries","lanterns","main","foundStars","fireflies","caveGems","tnt"]){
+  if(typeof migrated[key]!=="number"||!Number.isFinite(migrated[key]))migrated[key]=defaultState[key];
+ }
+ /* PASS 1 (digging/building loop): mining/backpack additions, safe defaults for old saves */
+ if(!migrated.materials||typeof migrated.materials!=="object")migrated.materials={grass:0,dirt:0,sand:0,glass:0};
+ else migrated.materials={grass:0,dirt:0,sand:0,glass:0,...migrated.materials};
+ for(const k of ["grass","dirt","sand","glass"]){if(typeof migrated.materials[k]!=="number"||!Number.isFinite(migrated.materials[k]))migrated.materials[k]=0}
+ if(typeof migrated.builtBlock!=="boolean")migrated.builtBlock=migrated.placedBlocks.length>0;
+ /* PASS 4 (editable terrain): dugColumns is the tiny save-diff for dug terrain — "x,z"->depth */
+ if(!migrated.dugColumns||typeof migrated.dugColumns!=="object"||Array.isArray(migrated.dugColumns))migrated.dugColumns={};
+ /* PASS 5 (world exploration): merge onto the default shape so old/partial saves never crash on a missing key */
+ if(!migrated.exploration||typeof migrated.exploration!=="object")migrated.exploration={};
+ migrated.exploration={...defaultState.exploration,...migrated.exploration};
+ for(const k of Object.keys(defaultState.exploration))if(typeof migrated.exploration[k]!=="boolean")migrated.exploration[k]=false;
+ const savedActivities=source.activities&&typeof source.activities==="object"?source.activities:{};
+ migrated.activities=createActivities();
+ for(const [id,activity] of Object.entries(savedActivities))if(migrated.activities[id])migrated.activities[id]={...migrated.activities[id],...activity,id,status:activity.status==="completed"?"completed":activity.status==="started"?"started":"available"};
+ if(typeof migrated.activeActivity!=="string"||!activityGroups[migrated.activeActivity])migrated.activeActivity=null;
+ const legacyCompleted={
+  collectSurfaceCrystal:migrated.crystalCollected||migrated.main>0,
+  meetGoldenFriend:migrated.npcMet||migrated.main>1,
+  petAnimal:migrated.animalInteracted,
+  collectWood:migrated.wood>=5||migrated.main>2,
+  buildHouse:migrated.house||migrated.main>3,
+  collectFireflies:migrated.fireflies>=3||migrated.main>4,
+  openChest:migrated.openedChests.length>0||migrated.main>5,
+  enterCave:migrated.enteredCave||migrated.main>6,
+  collectCaveGems:migrated.caveGems>=5||migrated.main>6,
+  buildCampfire:migrated.campfire||migrated.main>7,
+  collectStars:migrated.foundStars>=5||migrated.main>8,
+  buildLantern:migrated.lanterns>=1||migrated.main>=10,
+  buildBridge:migrated.bridge,
+  completeAdventure:migrated.main>=10
+ };
+ for(const [id,completed] of Object.entries(legacyCompleted))if(completed)migrated.activities[id].status="completed";
+ for(const [id,group] of Object.entries(activityGroups)){
+  const complete=group.children.length>0&&group.children.every(childId=>migrated.activities[childId].status==="completed");
+  migrated.activities[id].status=complete?"completed":migrated.activeActivity===id?"started":"available";
+ }
+ return migrated;
+}
+function loadState(){
+ try{
+  const raw=localStorage.getItem("franekcraft3");
+  const migrated=migrateSave(raw?JSON.parse(raw):null);
+  if(raw&&!JSON.parse(raw).activities)localStorage.setItem("franekcraft3",JSON.stringify(migrated));
+  return migrated;
+ }catch{return migrateSave(null)}
+}
+const GAME_STATE=loadState();
+const state=GAME_STATE;
+let selected=1;let vy=0;let started=false;let inventoryOpen=false;let toastTimer=0;
+const placedBlocks=[];
+const keys={};
+
+function getActivity(id){return state.activities?.[id]||null}
+function isActivityComplete(id){return getActivity(id)?.status==="completed"}
+function completeActivity(id){
+ const activity=getActivity(id);
+ if(!activity||activity.status==="completed")return false;
+ activity.status="completed";
+ return true;
+}
+function checkActivities(){
+ const completed={
+  collectSurfaceCrystal:state.crystalCollected,
+  meetGoldenFriend:state.npcMet,
+    petAnimal:state.animalInteracted,
+  collectWood:state.wood>=5||state.main>2,
+  buildHouse:state.house,
+  collectFireflies:state.fireflies>=3,
+  openChest:state.openedChests.length>0,
+  enterCave:state.enteredCave,
+  collectCaveGems:state.caveGems>=5,
+  buildCampfire:state.campfire,
+  collectStars:state.foundStars>=5,
+  buildLantern:state.lanterns>=1,
+  buildBridge:state.bridge,
+  completeAdventure:state.main>=10
+ };
+ for(const [id,isComplete] of Object.entries(completed))if(isComplete)completeActivity(id);
+ updateActivityGroups();
+}
+function updateActivityGroups(){
+ for(const [id,group] of Object.entries(activityGroups)){
+  const activity=getActivity(id);if(!activity)continue;
+  const completed=group.children.length>0&&group.children.every(childId=>isActivityComplete(childId));
+  activity.status=completed?"completed":state.activeActivity===id?"started":"available";
+ }
+}
+function activityProgress(id){
+ const group=activityGroups[id];
+ if(!group||!group.children.length)return "Rozejrzyj się po świecie";
+ const done=group.children.filter(childId=>isActivityComplete(childId)).length;
+ return `${done}/${group.children.length} kroków`;
+}
+function activityStatusLabel(status){return status==="completed"?"✅ Ukończone":status==="started"?"▶ Rozpoczęte":"○ Dostępne"}
+function setActiveActivity(id){
+ if(!activityGroups[id])return;
+ state.activeActivity=state.activeActivity===id?null:id;
+ updateActivityGroups();
+ renderActivities();
+ saveState(false);
+ updateHUD();
+}
+function renderActivities(){
+ updateActivityGroups();
+ const grid=document.getElementById("activityGrid");
+ if(!grid)return;
+ grid.innerHTML=Object.entries(activityGroups).map(([id,group])=>{
+  const definition=activityDefinitions[id];const activity=getActivity(id);
+  return `<button class="activityCard ${state.activeActivity===id?"active":""} ${activity.status==="completed"?"complete":""}" data-activity="${id}">
+   <span class="activityIcon">${group.icon}</span><span class="activityName">${definition.title}</span>
+   <span class="activityDesc">${definition.goal}</span><span class="activityMeta">${activityProgress(id)} · ${activityStatusLabel(activity.status)}</span>
+  </button>`;
+ }).join("");
+ grid.querySelectorAll("[data-activity]").forEach(button=>button.onclick=()=>setActiveActivity(button.dataset.activity));
+}
+function toggleActivities(){
+ const panel=document.getElementById("activityPanel");
+ const open=!panel.classList.contains("show");
+ if(open){inventoryOpen=false;document.getElementById("inventory").classList.remove("show");renderActivities()}
+ panel.classList.toggle("show",open);
+}
+
+function saveState(showToast=true){
+ GAME_STATE.saveVersion=SAVE_VERSION;
+ GAME_STATE.main=guidanceStage();
+ GAME_STATE.placedBlocks=placedBlocks.map(b=>({x:b.x,y:b.y,z:b.z,type:b.type}));
+ GAME_STATE.removedTrees=trees.filter(t=>!t.g.parent).map(t=>`${t.x},${t.z}`);
+ GAME_STATE.collectedItems=collectibles.filter(c=>c.got).map(c=>`${c.type}:${c.x},${c.z}`);
+ GAME_STATE.collectedBerries=fcBerries.filter(b=>!b.m.parent).map(b=>`${b.x},${b.z}`);
+ GAME_STATE.openedChests=chests.filter(c=>c.g.userData.opened).map(c=>`${c.x},${c.z}`);
+ GAME_STATE.minedRocks=diggableRocks.filter(r=>r.mined).map(r=>`${Math.round(r.x)},${Math.round(r.z)}`);
+ GAME_STATE.tntSecretsRevealed=tntSecrets.filter(s=>s.revealed).map(s=>`${s.x},${s.z}`);
+ GAME_STATE.dugColumns=dugColumns;
+ checkActivities();
+ localStorage.setItem("franekcraft3",JSON.stringify(GAME_STATE));if(showToast)toast("💾 Zapisane!")
+}
+function restorePlacedBlocks(){
+ if(!Array.isArray(state.placedBlocks)) return;
+ for(const b of state.placedBlocks){
+  const m=new THREE.Mesh(cubeGeo,b.type==="tnt"?mat.tnt.clone():(mat[b.type]||mat.wood));
+  m.position.set(b.x+.5,b.y+.5,b.z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  const rec={x:b.x,y:b.y,z:b.z,type:b.type,mesh:m};
+  m.userData.placedRef=rec;
+  placedBlocks.push(rec);
+ }
+}
+function restoreWorldState(){
+ const removedTrees=new Set(state.removedTrees||[]);
+ for(const tree of trees)if(removedTrees.has(`${tree.x},${tree.z}`))scene.remove(tree.g);
+ const collectedItems=new Set(state.collectedItems||[]);
+ for(const item of collectibles)if(collectedItems.has(`${item.type}:${item.x},${item.z}`)){item.got=true;scene.remove(item.mesh)}
+ const collectedBerries=new Set(state.collectedBerries||[]);
+ for(const berry of fcBerries||[])if(collectedBerries.has(`${berry.x},${berry.z}`))scene.remove(berry.m);
+ const openedChests=new Set(state.openedChests||[]);
+ for(const chest of chests)if(openedChests.has(`${chest.x},${chest.z}`)){chest.g.userData.opened=true;chest.g.visible=false}
+ const minedRocks=new Set(state.minedRocks||[]);
+ for(const r of diggableRocks)if(minedRocks.has(`${Math.round(r.x)},${Math.round(r.z)}`)){r.mined=true;r.g.visible=false}
+ const tntRevealed=new Set(state.tntSecretsRevealed||[]);
+ for(const s of tntSecrets)if(tntRevealed.has(`${s.x},${s.z}`))revealTntSecret(s,true);
+ for(const item of collectibles)if(collectedItems.has(`${item.type}:${item.x},${item.z}`)){item.got=true;scene.remove(item.mesh)}
+ if(state.dugColumns&&typeof state.dugColumns==="object")
+  for(const key of Object.keys(state.dugColumns)){
+   const[cx,cz]=key.split(",").map(Number);
+   if(Number.isFinite(cx)&&Number.isFinite(cz))restoreDugColumn(cx,cz,state.dugColumns[key]);
+  }
+ if(state.crystalCollected||state.main>0){scene.remove(crystal);scene.remove(crystalCore);crystalShards.forEach(s=>scene.remove(s.m));crystalLight.intensity=0}
+}
+function hardReset(){localStorage.removeItem("franekcraft3");location.reload()}
+
+/* ---------- QUEST / ACTIVITY PROGRESS ---------- */
+/* SINGLE SOURCE OF PROGRESSION: stage drives both the "CO TERAZ?" text and the 3D marker */
+function guidanceStage(){
+ if(!state.crystalCollected)return 0;
+ if(!state.npcMet)return 1;
+ // "collect wood" only counts until you've clearly moved past it — crafting an ognisko/most/domek
+ // or placing a block consumes wood, and the step must NOT regress just because wood dropped.
+ const pastWoodStep=placedBlocks.length>0||state.builtBlock||state.campfire||state.house||state.bridge||state.enteredCave;
+ if(state.wood<5&&!pastWoodStep)return 2;
+ if(placedBlocks.length===0&&!state.builtBlock&&!state.campfire&&!state.house&&!state.enteredCave)return 3;
+ if(!state.campfire&&!state.enteredCave)return 4;
+ if(!state.enteredCave)return 5;
+ if((state.caveGems||0)<5)return 6;
+ if(!(state.foundStars>=1||state.openedChests.length>0))return 7;
+ if(!state.heartActivated)return 8;
+ return 10;
+}
+function getNextGuidance(){
+ const s=guidanceStage();
+ switch(s){
+  case 0:return {icon:"💫",title:"Podążaj za gwiazdą",detail:"Dotknij świecącego kryształu (E)",target:(crystal.parent?crystal.position:crystalPos).clone()};
+  case 1:return {icon:"🧑",title:"Znajdź Złotego Przyjaciela",detail:"Podejdź i naciśnij E",target:npc.position.clone().setY(npc.position.y+2.2)};
+  case 2:{const t=nearestGoalTree();return {icon:"🌲",title:`ZBIERZ DREWNO (${Math.min(5,state.wood)}/5)`,detail:"Podejdź do drzewa → E = ZBIERZ",target:t?t.g.position.clone():null}}
+  case 3:return {icon:"🧱",title:"Zbuduj coś własnego",detail:"Naciśnij B i postaw klocek",target:buildSpot.position.clone()};
+  case 4:{
+   // ognisko potrzebuje 3 drewna + 2 kamienia — jeśli czegoś brakuje, prowadź po materiał, nie do plecaka
+   if(state.wood<3){const t=nearestGoalTree();return {icon:"🌲",title:"DOZBIERAJ DREWNO",detail:"Podejdź do drzewa → E = ZBIERZ",target:t?t.g.position.clone():null}}
+   if(state.stone<2){
+    const ch=nearestGoalChest();
+    return {icon:"🪨",title:`Zbierz kamienie (${Math.min(2,state.stone)}/2)`,detail:"Podejdź do skrzyni ze skarbem → E",target:ch?ch.g.position.clone():null};
+   }
+   return {icon:"🔥",title:"Zbuduj ognisko",detail:"Otwórz Plecak i wybierz ognisko",target:buildSpot.position.clone()};
+  }
+  case 5:return {icon:"🕳️",title:"Wejdź do jaskini",detail:"Idź w stronę góry i wejdź w tunel",target:new THREE.Vector3(18,4.5,6)};
+  case 6:{const g=(typeof fcInCave!=="undefined"&&fcInCave)?((fcCaveGems||[]).find(c=>c.parent&&c.visible)?.position):null;return {icon:"💎",title:`Kryształy jaskini (${state.caveGems||0}/5)`,detail:(typeof fcInCave!=="undefined"&&fcInCave)?"Zbieraj świecące kryształy (E)":"Wróć do jaskini",target:g?g.clone():new THREE.Vector3(18,4.5,6)}}
+  case 7:{const st=collectibles.find(c=>!c.got&&c.type==="star");const ch=chests.find(c=>!c.g.userData.opened&&c.g.visible);const tgt=st?st.mesh.position.clone():ch?ch.g.position.clone():null;return {icon:"⭐",title:"Znajdź sekret",detail:"Zbierz gwiazdkę albo otwórz skrzynię",target:tgt}}
+  case 8:return {icon:"❤️",title:"Aktywuj Serce Świata",detail:"Podejdź do Serca i naciśnij E",target:heartPos.clone()};
+  default:return {icon:"⭐",title:"ŚWIAT JEST TWÓJ!",detail:"Buduj, zwiedzaj i szukaj skarbów!",done:true,target:null};
+ }
+}
+function quest(){
+ const guidance=getNextGuidance();
+ return `${guidance.icon} ${guidance.title}${guidance.detail?` · ${guidance.detail}`:""}`;
+}
+/* ---------- UI / HUD ---------- */
+let shownStage=-1;
+/* short "SUPER!" line shown after finishing the step with the given number.
+   Kept to one happy phrase — the CO TERAZ? panel shows the next goal right after. */
+const STEP_DONE={
+ 0:"🎉 SUPER! Kryształ świeci!",
+ 1:"🎉 SUPER! Masz przyjaciela!",
+ 2:"🎉 SUPER! Masz drewno!",
+ 3:"🎉 SUPER! Twój pierwszy klocek!",
+ 4:"🎉 Ognisko płonie!",
+ 5:"🎉 Jesteś w jaskini!",
+ 6:"🎉 Wszystkie kryształy zebrane!",
+ 7:"🎉 Sekret znaleziony!",
+ 8:"🎉 Serce Świata bije!"
+};
+function celebrateStep(justDone){
+ burst(hero.position.x,hero.position.z,{y:hero.position.y+.8,color:0xffe066,count:34,up:.13,r:1.2,strength:9});
+ setTimeout(()=>burst(hero.position.x,hero.position.z,{y:hero.position.y+1.4,color:0xfff2a8,count:14,up:.16,noLight:true}),160);
+ if(typeof Sound!=="undefined")Sound.step();
+ toast(STEP_DONE[justDone]||"🎉 SUPER!");
+}
+function updateHUD(){
+ const stage=guidanceStage();
+ state.main=stage;
+ const guidance=getNextGuidance();
+ if(typeof heart!=="undefined")heart.visible=stage>=8||state.heartActivated;
+ if(shownStage>=0&&stage>shownStage&&!guidance.done){
+  celebrateStep(shownStage);
+ }
+ shownStage=stage;
+ document.getElementById("quest").innerHTML=`<span class="guidanceLabel">${guidance.done?"⭐":"⭐ CO TERAZ?"}</span><span class="guidanceTitle">${guidance.icon} ${guidance.title}</span><span class="guidanceDetail">${guidance.detail||""}</span>`;
+ document.getElementById("stats").innerHTML=`⭐ ${state.stars} &nbsp; 💎 ${state.crystals} &nbsp; 🪵 ${state.wood} &nbsp; 🪨 ${state.stone} &nbsp; 🏮 ${state.lanterns}`;
+ document.getElementById("blocksel").textContent=`🧱 ${blockNames[selected-1]}`;
+ drawMap();
+}
+
+function toast(t){
+ const e=document.getElementById("toast");e.textContent=t;e.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("show"),1900);
+}
+/* main is now a derived stage (see guidanceStage); nextMain just persists + refreshes */
+function nextMain(){saveState();updateHUD();}
+
+/* ---------- INPUT ---------- */
+function setKey(e,down){
+ const keyByCode={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",ArrowUp:"arrowup",ArrowDown:"arrowdown",ArrowLeft:"arrowleft",ArrowRight:"arrowright",Space:"space"};
+ const k=keyByCode[e.code];if(k)keys[k]=down;
+ if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)||e.code==="Space")e.preventDefault();
+}
+addEventListener("keydown",e=>{
+ setKey(e,true);
+ if(e.key>="1"&&e.key<="7"){selected=+e.key;updateHUD()}
+ if(e.code==="KeyE"||e.code==="Enter"){actionHeld=true;act();}
+ if(e.code==="KeyB")toggleBuild();
+ if(e.code==="KeyI")toggleInventory();
+});
+addEventListener("keyup",e=>{setKey(e,false);if(e.code==="KeyE"||e.code==="Enter")actionHeld=false;});
+addEventListener("blur",()=>{for(const k of Object.keys(keys))keys[k]=false;actionHeld=false;});
+/* hold-to-mine on desktop mouse too (crosshair-based, same target as E) */
+renderer.domElement.addEventListener("mousedown",e=>{if(e.button===0)actionHeld=true;});
+addEventListener("mouseup",e=>{if(e.button===0)actionHeld=false;});
+
+/* ---- robust touch/pointer input for the on-screen controls (Android Chrome safe) ---- */
+/* Kill the native long-press selection / "Kopiuj·Wyszukaj" bar and browser gestures. */
+document.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("selectstart",e=>{if(e.target&&e.target.closest&&e.target.closest("#mobile,#hud"))e.preventDefault()});
+const _swallow=e=>{e.preventDefault();e.stopPropagation();};
+/* long-press / callout suppression is safe on EVERY control (does not affect clicks) */
+for(const el of document.querySelectorAll("#mobile,#joy,.mbtn,#mobileBar,#mobileMenu,#mobileMapToggle")){
+ el.addEventListener("contextmenu",_swallow);
+ el.addEventListener("selectstart",_swallow);
+ el.addEventListener("dragstart",_swallow);
+}
+/* touchstart/end preventDefault ONLY on the held movement/action buttons.
+   Do NOT do this on #mobileBar / #mobileMenu / #mobileMapToggle — those hold <button>s
+   whose click() is synthesised from touchend, and preventDefault would kill it. */
+for(const el of document.querySelectorAll("#joy,.mbtn")){
+ el.addEventListener("touchstart",e=>{e.preventDefault()},{passive:false});
+ el.addEventListener("touchmove",e=>{e.preventDefault()},{passive:false});
+ el.addEventListener("touchend",e=>{e.preventDefault()},{passive:false});
+}
+
+document.querySelectorAll("[data-k]").forEach(b=>{
+ const k=b.dataset.k;
+ const press=e=>{
+  e.preventDefault();
+  try{b.setPointerCapture&&b.setPointerCapture(e.pointerId)}catch(_){}
+  keys[k]=true;
+ };
+ const release=e=>{ if(e&&e.preventDefault)e.preventDefault(); keys[k]=false; };
+ b.addEventListener("pointerdown",press);
+ b.addEventListener("pointerup",release);
+ b.addEventListener("pointercancel",release);
+ b.addEventListener("pointerleave",e=>{ /* only release if the pointer is NOT captured to this button */
+  if(!(b.hasPointerCapture&&b.hasPointerCapture(e.pointerId))) keys[k]=false;
+ });
+ b.addEventListener("lostpointercapture",release);
+ // fallback for browsers/paths that still fire touch events for this element
+ b.addEventListener("touchstart",e=>{e.preventDefault();keys[k]=true},{passive:false});
+ b.addEventListener("touchend",e=>{e.preventDefault();keys[k]=false},{passive:false});
+ b.addEventListener("touchcancel",()=>{keys[k]=false},{passive:false});
+});
+{
+ const bind=(id,fn)=>{
+  const el=document.getElementById(id);
+  el.addEventListener("pointerdown",e=>{e.preventDefault();fn()});
+ };
+ bind("mobileBuild",()=>toggleBuild());
+ bind("mobileJump",()=>{keys.space=true;setTimeout(()=>keys.space=false,180)});
+ bind("mobileTNT",()=>{
+  selected=blockTypes.indexOf("tnt")+1;updateBuildbar();updateHUD();
+  if(!buildMode)toggleBuild();
+  toast((state.tnt||0)>0?"💣 Wybrano TNT — naciśnij ⛏ by postawić.":"💣 Najpierw wykuj TNT w Plecaku (🪨3 + 🪵2 + 💎1).");
+ });
+ /* mobileAction: tap = existing act() (talk/pickup/place); HOLD = mining (same Android-safe
+    pointer-capture lifecycle as the movement d-pad, so a long hold never opens Kopiuj/Wyszukaj). */
+ const actionBtn=document.getElementById("mobileAction");
+ const pressAction=e=>{
+  e.preventDefault();
+  try{actionBtn.setPointerCapture&&actionBtn.setPointerCapture(e.pointerId)}catch(_){}
+  actionHeld=true;act();
+ };
+ const releaseAction=e=>{ if(e&&e.preventDefault)e.preventDefault(); actionHeld=false; };
+ actionBtn.addEventListener("pointerdown",pressAction);
+ actionBtn.addEventListener("pointerup",releaseAction);
+ actionBtn.addEventListener("pointercancel",releaseAction);
+ actionBtn.addEventListener("pointerleave",e=>{ if(!(actionBtn.hasPointerCapture&&actionBtn.hasPointerCapture(e.pointerId))) actionHeld=false; });
+ actionBtn.addEventListener("lostpointercapture",releaseAction);
+ actionBtn.addEventListener("touchstart",e=>{e.preventDefault();actionHeld=true;},{passive:false});
+ actionBtn.addEventListener("touchend",e=>{e.preventDefault();actionHeld=false;},{passive:false});
+ actionBtn.addEventListener("touchcancel",()=>{actionHeld=false;},{passive:false});
+}
+/* if the whole gesture is cancelled or the tab hides, stop all movement */
+addEventListener("pointercancel",()=>{for(const kk of Object.keys(keys))keys[kk]=false;actionHeld=false;});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){for(const kk of Object.keys(keys))keys[kk]=false;actionHeld=false;}});
+document.getElementById("bagBtn").onclick=()=>toggleInventory();
+document.getElementById("closeInv").onclick=()=>toggleInventory();
+document.getElementById("activitiesBtn").onclick=()=>toggleActivities();
+document.getElementById("closeActivities").onclick=()=>toggleActivities();
+document.getElementById("saveBtn").onclick=()=>saveState();
+document.getElementById("resetBtn").onclick=()=>hardReset();
+document.getElementById("mobileBuildBar").onclick=()=>toggleBuild();
+document.getElementById("mobileBagBar").onclick=()=>toggleInventory();
+document.getElementById("mobileActivities").onclick=()=>{toggleActivities();toggleMobileMenu(false)};
+document.getElementById("mobileSave").onclick=()=>{saveState();toggleMobileMenu(false)};
+document.getElementById("mobileReset").onclick=()=>hardReset();
+document.getElementById("mobileMenuToggle").onclick=()=>toggleMobileMenu();
+document.getElementById("mobileMapToggle").onclick=()=>{
+ const map=document.getElementById("minimap");map.classList.toggle("show");
+ const mapButton=document.getElementById("mobileMapToggle");
+ const open=map.classList.contains("show");
+ mapButton.textContent=open?"✕":"🗺️";
+ mapButton.setAttribute("aria-label",open?"Ukryj mapę":"Pokaż mapę");
+};
+document.getElementById("start").onclick=()=>{
+ started=true;
+ document.getElementById("overlay").style.display="none";
+ Sound.resume();
+ updateHero(1);
+ snapCamera();
+ if(!state.introSeen){
+  introState.active=true;
+  introState.done=false;
+  introState.dialogShown=false;
+  introState.friendMoved=false;
+  introState.startedAt=performance.now();
+  introStar.visible=true;
+  introLight.visible=true;
+  introStar.position.copy(introState.starStart);
+  introStar.scale.setScalar(1);
+  state.introSeen=true;
+  saveState(false);
+  toast("✨ Magiczna gwiazda rozświetla świat!");
+ }else{
+  introState.active=false;
+  introState.done=true;
+  introStar.visible=false;
+  introLight.visible=false;
+ }
+ updateHUD();
+};
+
+function toggleInventory(){inventoryOpen=!inventoryOpen;document.getElementById("inventory").classList.toggle("show",inventoryOpen);if(inventoryOpen)document.getElementById("activityPanel").classList.remove("show");if(inventoryOpen)renderInventory()}
+function toggleMobileMenu(force){
+ const menu=document.getElementById("mobileMenu");
+ const open=typeof force==="boolean"?force:!menu.classList.contains("show");
+ menu.classList.toggle("show",open);
+}
+/* ---------- CRAFTED WORLD OBJECTS: fire/lamp/bridge/home upgrade actually appear when crafted.
+   Fixed, deterministic spots near the starter base — no extra save data needed, everything is
+   gated purely by the existing state flags/counters (campfire, bridge, lanterns, house), so a
+   reload just rebuilds whatever the flags say already exists. Never duplicates: each builder
+   guards itself (singleton ref, or lanternObjs.length) before adding anything to the scene. */
+let campfireObj=null;
+const CAMPFIRE_SPOT=[4,18];
+function buildCampfireVisual(silent){
+ if(campfireObj)return;
+ const [x,z]=CAMPFIRE_SPOT,gy=heightAt(x,z);
+ const g=new THREE.Group();g.position.set(x+.5,gy,z+.5);
+ const logA=new THREE.Mesh(cubeGeo,mat.bark);logA.scale.set(1.1,.2,.24);logA.position.set(0,.14,0);logA.rotation.y=.5;logA.castShadow=true;g.add(logA);
+ const logB=logA.clone();logB.rotation.y=-.5;g.add(logB);
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const rk=new THREE.Mesh(cubeGeo,mat.stone2);rk.scale.set(.3,.22,.3);rk.position.set(Math.cos(a)*.75,.08,Math.sin(a)*.75);rk.castShadow=true;g.add(rk)}
+ const flameCore=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe066}));flameCore.scale.set(.3,.46,.3);flameCore.position.set(0,.44,0);g.add(flameCore);
+ const flameOuter=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.85}));flameOuter.scale.set(.5,.66,.5);flameOuter.position.set(0,.38,0);g.add(flameOuter);
+ const light=new THREE.PointLight(0xff9a4d,0,9);light.position.set(0,.7,0);g.add(light);
+ scene.add(g);
+ campfireObj={g,flameCore,flameOuter,light,lit:0};
+ if(!silent){puff(x+.5,gy+.3,z+.5,0xff8a3d);burst(x+.5,z+.5,{y:gy+.6,color:0xff8a3d,count:24,up:.14,strength:9});}
+}
+function updateCampfireFX(){
+ if(!campfireObj)return;
+ const c=campfireObj;
+ if(c.lit<1)c.lit=Math.min(1,c.lit+.035); // short "catching fire" ramp, not instant
+ const flick=.75+Math.sin(t*9)*.15+Math.random()*.08;
+ c.flameCore.scale.y=.46*flick*c.lit;c.flameOuter.scale.y=.66*(flick*.9+.1)*c.lit;
+ c.flameCore.visible=c.flameOuter.visible=c.lit>0.05;
+ c.light.intensity=6*c.lit*(.85+Math.sin(t*11)*.15);
+}
+
+const lanternSlots=[[-4,11],[-4,9],[-4,7],[-4,5]];
+const lanternObjs=[];
+function buildLanternVisual(silent){
+ const i=lanternObjs.length;
+ if(i>=lanternSlots.length)return; // decoration cap — extra lanterns still unlock glass, just no more visuals
+ const [x,z]=lanternSlots[i],gy=heightAt(x,z);
+ const g=new THREE.Group();g.position.set(x+.5,gy,z+.5);
+ const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.14,1.4,.14);post.position.set(0,.7,0);post.castShadow=true;g.add(post);
+ const glow=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe6a0}));glow.scale.setScalar(.34);glow.position.set(0,1.5,0);g.add(glow);
+ const light=new THREE.PointLight(0xffdd99,0,7);light.position.set(0,1.5,0);g.add(light);
+ scene.add(g);
+ lanternObjs.push({g,glow,light});
+ if(!silent){puff(x+.5,gy+1,z+.5,0xffe6a0);burst(x+.5,z+.5,{y:gy+1.5,color:0xffe6a0,count:16,strength:6});}
+}
+function updateLanternsFX(){
+ for(const l of lanternObjs)if(l.light.intensity<4)l.light.intensity=Math.min(4,l.light.intensity+.15);
+}
+
+let bridgeObj=null;
+const BRIDGE_SPOT=[-15,10]; // spans the lake shore toward the PASS5 island at (-15,12)
+function buildBridgeVisual(silent){
+ if(bridgeObj)return;
+ const [x,z]=BRIDGE_SPOT,gy=heightAt(x,z);
+ const g=new THREE.Group();g.position.set(x+.5,gy,z+.5);
+ for(let i=0;i<3;i++){const plank=new THREE.Mesh(cubeGeo,mat.wood);plank.scale.set(2.1,.26,1.2);plank.position.set(0,.3,i*1.3-1.3);plank.castShadow=true;plank.receiveShadow=true;g.add(plank)}
+ for(const pz of [-2.0,2.0])for(const px of [-.9,.9]){const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.2,1.1,.2);post.position.set(px,.15,pz);post.castShadow=true;g.add(post)}
+ const rail=new THREE.Mesh(cubeGeo,mat.bark);rail.scale.set(.16,.14,4.2);rail.position.set(-.9,.85,0);g.add(rail);
+ const rail2=rail.clone();rail2.position.x=.9;g.add(rail2);
+ scene.add(g);
+ bridgeObj={g};
+ if(!silent){puff(x+.5,gy+.3,z+.5,0xc9a06a);burst(x+.5,z+.5,{y:gy+.6,color:0xc9a06a,count:18,strength:7});}
+}
+
+let homeUpgraded=false;
+function upgradeHomeVisual(silent){
+ if(homeUpgraded)return;
+ homeUpgraded=true;
+ const wallMat=new THREE.MeshStandardMaterial({color:0x9a6a3e,roughness:.9});
+ const roofMat2=new THREE.MeshStandardMaterial({color:0x7a3f2c,roughness:.85});
+ for(let x=3;x<=5;x++)for(let z=13;z<=15;z++)if(x===5||z===13||z===15){
+  const m=new THREE.Mesh(cubeGeo,wallMat);m.position.set(x+.5,heightAt(x,z)+.5,z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ }
+ const gy=heightAt(4,14);
+ const roof2=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.1,4),roofMat2);
+ roof2.position.set(4.5,gy+1.6,14.5);roof2.rotation.y=Math.PI/4;roof2.castShadow=true;scene.add(roof2);
+ const chimney=new THREE.Mesh(cubeGeo,mat.stone2);chimney.scale.set(.4,1.3,.4);chimney.position.set(5.6,gy+2.5,14.5);chimney.castShadow=true;scene.add(chimney);
+ if(!silent){puff(4,gy+1,14,0xc9a06a);burst(4,14,{y:gy+1.6,color:0xffe6a0,count:20,strength:7});}
+}
+
+function finishCrafting(message){puff(hero.position.x,hero.position.y+.4,hero.position.z);Sound.success();saveState();toast(message);renderInventory();updateHUD();checkMain()}
+function renderInventory(){
+ const m=state.materials||{};
+ const extra=[["🟩 Trawa",m.grass],["🟫 Ziemia",m.dirt],["🟨 Piasek",m.sand],["🟦 Szkło",m.glass]].filter(x=>x[1]>0).map(x=>`${x[0]}: <b>${x[1]}</b>`).join(" &nbsp; ");
+ document.getElementById("invText").innerHTML=`💎 Kryształy: <b>${state.crystals}</b> &nbsp; 🪵 Drewno: <b>${state.wood}</b> &nbsp; 🪨 Kamień: <b>${state.stone}</b> &nbsp; 🌿 Jagody: <b>${state.berries}</b>${state.tnt?" &nbsp; 💣 TNT: <b>"+state.tnt+"</b>":""}${extra?" &nbsp; "+extra:""}`;
+ const recipes=[
+  {name:"🏮 Lampa",need:"💎1 + 🪵2",ok:state.crystals>=1&&state.wood>=2,fn:()=>{state.crystals--;state.wood-=2;state.lanterns++;buildLanternVisual(false);finishCrafting("🏮 Lampa zapłonęła! Zobacz przy bazie.")}},
+  {name:"🔥 Ognisko",need:"🪵3 + 🪨2",ok:!state.campfire&&state.wood>=3&&state.stone>=2,fn:()=>{if(state.campfire)return;state.wood-=3;state.stone-=2;state.campfire=true;buildCampfireVisual(false);finishCrafting("🔥 Ognisko rozpalone! Zobacz przy bazie.")}},
+  {name:"🌉 Most",need:"🪵4",ok:!state.bridge&&state.wood>=4,fn:()=>{if(state.bridge)return;state.wood-=4;state.bridge=true;buildBridgeVisual(false);finishCrafting("🌉 Most zbudowany! Zobacz przy bazie.")}},
+  {name:"🏠 Domek",need:"🪵6 + 🪨4",ok:!state.house&&state.wood>=6&&state.stone>=4,fn:()=>{if(state.house)return;state.wood-=6;state.stone-=4;state.house=true;upgradeHomeVisual(false);finishCrafting("🏠 Domek rozbudowany! Zobacz przy bazie.")}},
+  {name:"💣 TNT",need:"🪨3 + 🪵2 + 💎1",ok:state.stone>=3&&state.wood>=2&&state.crystals>=1,fn:()=>{state.stone-=3;state.wood-=2;state.crystals--;state.tnt=(state.tnt||0)+1;burst(hero.position.x,hero.position.z,{y:hero.position.y+.6,color:0xd6362c,count:20,strength:8});finishCrafting("💣 TNT gotowe! Wybierz je na pasku budowania.")}}
+ ];
+ document.getElementById("recipeGrid").innerHTML=recipes.map((r,i)=>`<div class="recipe"><b>${r.name}</b><br><small>${r.need}</small><br><button class="uiBtn" ${r.ok?"":"disabled"} data-r="${i}">${r.ok?"Zrób":"Brakuje materiałów"}</button></div>`).join("");
+ document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>recipes[+b.dataset.r].fn());
+}
+/* ---------- BUILDING ---------- */
+function toggleBuild(){fcBuildMode=!fcBuildMode;buildMode=fcBuildMode;toast(fcBuildMode?"🧱 Zielony klocek pokazuje miejsce budowy.":"👣 Tryb przygody.")}
+let buildMode=false;
+
+/* ---------- INTERACTION ---------- */
+function dist2(x,z){return Math.hypot(hero.position.x-x,hero.position.z-z)}
+function horizontalDistance(first,second){return Math.hypot(first.position.x-second.position.x,first.position.z-second.position.z)}
+function nearestTree(){let b=null,bd=3;for(const t of trees){if(!t.g.parent)continue;const d=t.g.position.distanceTo(hero.position);if(d<bd){bd=d;b=t}}return b}
+function nearestChest(){let b=null,bd=3;for(const c of chests){if(c.g.userData.opened||!c.g.visible)continue;const d=c.g.position.distanceTo(hero.position);if(d<bd){bd=d;b=c}}return b}
+function nearestCollectible(){let b=null,bd=2.1;for(const c of collectibles){if(c.got)continue;const d=c.mesh.position.distanceTo(hero.position);if(d<bd){bd=d;b=c}}return b}
+function nearNPC(){
+ let nearest=null;let best=2.6;
+ for(const data of Object.values(npcData)){
+  const distance=horizontalDistance(data.object,hero);
+  if(distance<best){best=distance;nearest=data}
+ }
+ return nearest;
+}
+function nearestAnimal(){
+ let nearest=null;let best=3.2;
+ for(const animal of [...animals,...fcAnimals]){
+  const distance=horizontalDistance(animal.o,hero);
+  if(distance<best){best=distance;nearest=animal}
+ }
+ return nearest;
+}
+function advanceDialog(){
+ if(fcLine>=fcLines.length-1){fcDialog.style.display="none";return}
+ fcLine++;document.getElementById("fcText").textContent=fcLines[fcLine];Sound.dialog();
+}
+function reactToAnimal(animal){
+ animal.reactUntil=performance.now()+900;
+ animal.hop=1;
+ animal.state="pause";
+ animal.timer=.9;
+ state.animalInteracted=true;
+ checkActivities();
+ Sound.animal(animal.k);
+ burst(animal.o.position.x,animal.o.position.z,{y:animal.o.position.y+.8,color:0xffe9b0,count:8,noLight:true});
+ const sound=animal.k==="sheep"?"🐑 Beee!":animal.k==="chicken"?"🐔 Ko-ko!":animal.k==="rabbit"?"🐰 *tup tup*":animal.k==="fox"?"🦊 Hau!":"🐷 Chrum!";
+ saveState(false);toast(sound);
+}
+function interactionPrompt(){
+ if(!started||inventoryOpen||document.getElementById("activityPanel").classList.contains("show")||fcDialog.style.display==="block")return "";
+ if(buildMode)return "🧱 Tryb budowania";
+ if(fcInCave)return "";
+ if(heart.visible&&!state.heartActivated&&Math.hypot(hero.position.x-heartPos.x,hero.position.z-heartPos.z)<3.6)return "E — AKTYWUJ SERCE ŚWIATA";
+ if(nearestTNT())return "💣 TNT — PODŁÓŻ";
+ const npcTarget=nearNPC();
+ if(npcTarget)return "E — POROZMAWIAJ";
+ if(nearestAnimal())return "E — POGŁASZCZ";
+ if(nearestTree())return "🌲 E — ZBIERZ DREWNO";
+ if(nearestChest())return state.stone<2?"🪨 E — ZBIERZ KAMIEŃ ZE SKRZYNI":"🎁 E — OTWÓRZ SKRZYNIĘ";
+ return "";
+}
+let actionLock=false;
+function act(){
+ if(actionLock)return;
+ actionLock=true;
+ try{
+ Sound.resume();
+ if(!started||inventoryOpen||document.getElementById("activityPanel").classList.contains("show"))return;
+ if(fcDialog.style.display==="block"){advanceDialog();return}
+
+ if(fcInCave){
+  if(hero.position.distanceTo(new THREE.Vector3(31.2,3.3,6))<2.8){exitFCCave();return}
+  const gidx=fcCaveGems.findIndex(c=>c.visible&&Math.hypot(hero.position.x-c.position.x,hero.position.z-c.position.z)<2.4);
+  if(gidx>=0){
+   const gem=fcCaveGems[gidx];
+   gem.visible=false;
+   if(fcCaveGemFx[gidx]){fcCaveGemFx[gidx].core.visible=false;fcCaveGemFx[gidx].halo.visible=false;if(fcCaveGemFx[gidx].sparkle)fcCaveGemFx[gidx].sparkle.visible=false;if(fcCaveGemFx[gidx].glow)fcCaveGemFx[gidx].glow.visible=false;}
+   state.crystals++;state.stars++;state.caveGems++;
+   burst(gem.position.x,gem.position.z,{y:gem.position.y,color:0x8fe9ff,count:28,up:.12,strength:10});
+   Sound.pickup();
+   toast(`💎 Kryształ jaskini ${state.caveGems}/5 + ⭐`);
+   if(state.caveGems>=5)triggerCaveGemsFinale();
+   saveState();updateHUD();checkMain();return;
+  }
+  toast("🔦 Rozejrzyj się po jaskini.");return;
+ }
+ if(buildMode){placeBlock();return}
+ const tntTarget=nearestTNT();
+ if(tntTarget){armTNT(tntTarget);return}
+
+ if(!state.crystalCollected && crystal.parent && Math.hypot(hero.position.x-crystal.position.x,hero.position.z-crystal.position.z)<2.6){
+  scene.remove(crystal);scene.remove(crystalCore);
+  state.crystals++;state.crystalCollected=true;
+  burst(crystal.position.x,crystal.position.z,{y:crystal.position.y,color:0x7fe6ff,count:40,up:.1,strength:12});
+  Sound.success();
+  toast("💎 Magiczny kryształ! To pierwszy znak.");
+  saveState(); updateHUD(); checkMain(); return;
+ }
+
+ if(heart.visible && !state.heartActivated && Math.hypot(hero.position.x-heartPos.x,hero.position.z-heartPos.z)<3.4){
+  activateHeart(); return;
+ }
+
+ if(hero.position.distanceTo(new THREE.Vector3(18,4.5,6))<4){enterFCCave();return}
+ const npcTarget=nearNPC();
+ if(npcTarget){
+  state.npcMet=true;
+  showDialog(npcTarget.name,getNpcLines(npcTarget.object.userData.fcId));
+  saveState(false);
+  updateHUD(); // advances the step + fires the "SUPER!" celebration on first meeting
+  return;
+ }
+ const animalTarget=nearestAnimal();
+ if(animalTarget){reactToAnimal(animalTarget);return}
+
+ const berry=nearestBerryFC();
+ if(berry){scene.remove(berry.m);state.berries++;burst(berry.x+.5,berry.z+.5,{y:heightAt(berry.x,berry.z)+.6,color:0xc44767,count:10,noLight:true});Sound.pickup();toast("🫐 +1 jagoda");saveState();updateHUD();return}
+ const tree=nearestTree();
+ if(tree){scene.remove(tree.g);state.wood++;puff(tree.g.position.x,heightAt(tree.x,tree.z)+.5,tree.g.position.z,0x7fae58);Sound.pickup();toast("🪵 +1 drewna");saveState();updateHUD();checkMain();return}
+ const chest=nearestChest();
+ if(chest){chest.g.userData.opened=true;chest.g.visible=false;state.wood+=chest.reward.wood||0;state.stone+=chest.reward.stone||0;state.crystals+=chest.reward.crystal||0;state.stars+=chest.reward.stars||0;burst(chest.g.position.x,chest.g.position.z,{y:chest.g.position.y+.4,color:0xffd166,count:34,strength:8});Sound.success();toast(chest.reward.msg||"🎁 Skarb!");if(chest.onOpen)chest.onOpen();saveState();updateHUD();checkMain();return}
+ const col=nearestCollectible();
+ if(col){col.got=true;scene.remove(col.mesh);if(col.type==="star"){state.stars++;state.foundStars++}else state.fireflies++;burst(col.mesh.position.x,col.mesh.position.z,{y:col.mesh.position.y,color:col.type==="star"?0xffe066:0xc4ff74,count:col.type==="star"?22:12,noLight:col.type!=="star"});Sound.pickup();toast(col.type==="star"?"⭐ Gwiazdka!":"✨ Złapałeś robaczka!");saveState();updateHUD();checkMain();return}
+ if(!state.house && state.wood>=5 && hero.position.distanceTo(buildSpot.position)<4){
+  state.house=true;upgradeHomeVisual(false);toast("🏠 Drewno dostarczone! Domek się rozbudował.");nextMain();return
+ }
+ toast(contextHint());
+ }finally{setTimeout(()=>actionLock=false,160)}
+}
+renderer.domElement.addEventListener("click",act);
+function contextHint(){
+ const prompt=interactionPrompt();
+ if(prompt)return prompt;
+ if(!state.crystalCollected&&crystal.parent)return "💫 Podejdź do świecącego kryształu i naciśnij E.";
+ if(heart.visible&&!state.heartActivated)return "❤️ Podejdź do Serca Świata i naciśnij E.";
+ return "💡 Podejdź bliżej obiektu albo użyj Plecaka.";
+}
+function activateHeart(){
+ if(state.heartActivated)return;
+ state.heartActivated=true;
+ heartBoom=1;
+ Sound.heart();
+ const hx=heartPos.x,hz=heartPos.z;
+ burst(hx,hz,{y:heartGroundY+1,color:0xff9ec4,count:46,up:.12,r:1.6,strength:14});
+ for(let i=0;i<3;i++)heartWaves[i].t=-i*0.28; // stagger shockwaves
+ [180,380,620,900].forEach((ms,i)=>setTimeout(()=>burst(hx,hz,{y:heartGroundY+1.5,color:i%2?0xffd36e:0xff8fc0,count:26,up:.14,r:2.2}),ms));
+ // screen flash
+ const fl=document.createElement("div");
+ fl.style="position:fixed;inset:0;background:radial-gradient(circle,#ffd9e6cc,#ffb3cd55 40%,transparent 70%);z-index:45;pointer-events:none;transition:opacity 1.1s";
+ document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),1300);
+ toast("❤️ Serce Świata bije znów! Ten świat należy do Ciebie.");
+ showDialog("Złoty Przyjaciel",["Franek… udało się!","Serce Świata znów świeci.","Teraz cały ten świat jest twój. Baw się dobrze!"]);
+ saveState();updateHUD();
+}
+function supportHeightAt(x,z){
+ /* floor (not round) — x,z arrive either as a hero's continuous position or as bx+.5/bz+.5 from a
+    block/dig tile; either way the column that actually owns that point is the floored one. Using
+    round here used to be a harmless, invisible quirk since heightAt() is smooth — it broke visibly
+    once digTerrainColumn() introduced sharp per-column steps. */
+ const bx=Math.floor(x), bz=Math.floor(z);
+ let top=groundHeightAt(bx,bz);
+ for(const b of placedBlocks){
+  if(b.x===bx && b.z===bz) top=Math.max(top,b.y+1);
+ }
+ return top;
+}
+function placeBlock(){
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;dir.normalize();
+ const bx=Math.round(hero.position.x+dir.x*1.6);
+ const bz=Math.round(hero.position.z+dir.z*1.6);
+ const type=blockTypes[selected-1];
+ if(type==="wood"&&state.wood<=0)return toast("🪵 Nie masz drewna.");
+ if(type==="glass"&&state.lanterns<1)return toast("🪟 Najpierw stwórz lampę — wtedy odblokujesz szkło.");
+ if(type==="tnt"&&(state.tnt||0)<=0)return toast("💣 Najpierw wykuj TNT w Plecaku (🪨3 + 🪵2 + 💎1).");
+ if(type==="tnt"&&inTntSafeZone(bx+.5,bz+.5))return toast("💣 Tu nie można postawić TNT — zbyt blisko ważnego miejsca.");
+ const by=Math.round(supportHeightAt(bx+.5,bz+.5));
+ const occupied=placedBlocks.some(b=>b.x===bx&&b.y===by&&b.z===bz);
+ if(occupied)return toast("🧱 Tu już stoi klocek.");
+ const m=new THREE.Mesh(cubeGeo,type==="tnt"?mat.tnt.clone():mat[type]);
+ m.position.set(bx+.5,by+.5,bz+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ const rec={x:bx,y:by,z:bz,type,mesh:m};
+ m.userData.placedRef=rec;
+ placedBlocks.push(rec);
+ if(type==="wood")state.wood--;
+ if(type==="tnt")state.tnt--;
+ state.builtBlock=true;
+ puff(bx+.5,by,bz+.5);Sound.build();
+ saveState();toast(type==="tnt"?"💣 TNT postawione — E, by podłożyć.":"🧱 Postawiłeś klocek! Możesz na niego wskoczyć.");updateHUD();
+}
+/* main is derived from guidanceStage(); just refresh the HUD (which recomputes + celebrates) */
+function checkMain(){updateHUD();}
+
+/* ---------- KILOF + KOPANIE (raycast z crosshaira: postawione bloki + naturalny kamień) ----------
+   Jeden system: to samo przytrzymanie E / #mobileAction co istniejąca akcja (act()).
+   Krótki tap = stare zachowanie (rozmowa/zbiórka/postaw klocek). Przytrzymanie na celu = kopanie. */
+const pickaxe=new THREE.Group();
+{
+ const handle=new THREE.Mesh(cubeGeo,mat.bark);handle.scale.set(.07,.55,.07);handle.position.set(0,-.05,0);
+ const head=new THREE.Mesh(cubeGeo,mat.stone2);head.scale.set(.36,.13,.11);head.position.set(0,.26,0);
+ const head2=new THREE.Mesh(cubeGeo,mat.stone);head2.scale.set(.14,.13,.11);head2.position.set(0,.34,0);
+ pickaxe.add(handle,head,head2);
+}
+pickaxe.position.set(.38,-.34,-.55);pickaxe.rotation.set(.25,.55,-.2);pickaxe.visible=false;
+camera.add(pickaxe);
+
+const mineRaycaster=new THREE.Raycaster();
+const _mineOrigin=new THREE.Vector3();
+const _mineDir=new THREE.Vector3();
+const MINE_RANGE=4; // same reach as the other E interactions (tree/chest/NPC)
+let actionHeld=false;
+let mining=null; // {ref,kind,type,t,need}
+function findMineTarget(){
+ if(!started||fcInCave||buildMode||inventoryOpen||document.getElementById("activityPanel").classList.contains("show")||fcDialog.style.display==="block")return null;
+ const candidates=[];
+ for(const b of placedBlocks)if(b.type!=="tnt")candidates.push(b.mesh);
+ for(const r of diggableRocks)if(!r.mined)candidates.push(r.g);
+ if(candidates.length){
+  /* Cast horizontally from Franek in the SAME forward direction placeBlock()/the build preview
+     use (the fixed high follow-camera makes a literal screen-space ray unreliable for close, low
+     targets across aspect ratios) — low waist height so it also catches ground-hugging rocks. */
+  camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();
+  _mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);
+  mineRaycaster.set(_mineOrigin,_mineDir);
+  mineRaycaster.far=MINE_RANGE;
+  const hits=mineRaycaster.intersectObjects(candidates,true);
+  if(hits.length){
+   const o=hits[0].object;
+   if(o.userData&&o.userData.placedRef)return{kind:"placed",ref:o.userData.placedRef,type:o.userData.placedRef.type};
+   if(o.userData&&o.userData.mineGroup)return{kind:"rock",ref:o.userData.mineGroup,type:"stone"};
+  }
+ }
+ /* nothing discrete in the way — dig the natural terrain tile just ahead (same spot placeBlock() targets) */
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;dir.normalize();
+ const bx=Math.round(hero.position.x+dir.x*1.6), bz=Math.round(hero.position.z+dir.z*1.6);
+ if(inTntSafeZone(bx+.5,bz+.5))return null;
+ const depth=dugColumns[columnKey(bx,bz)]||0;
+ if(depth>=Math.min(MAX_DIG_DEPTH,heightAt(bx,bz)-1))return null;
+ const ttype=terrainTypeAtDepth(bx,bz,depth);
+ if(!ttype)return null;
+ return{kind:"terrain",ref:columnKey(bx,bz),type:ttype,tx:bx,tz:bz};
+}
+function setMiningUI(p,label){
+ const bar=document.getElementById("digBar");if(!bar)return;
+ if(p<=0){bar.classList.remove("show");return}
+ bar.classList.add("show");
+ document.getElementById("digFill").style.width=`${Math.min(100,p*100)}%`;
+ document.getElementById("digLabel").textContent=label;
+}
+function cancelMining(){mining=null;setMiningUI(0,"")}
+function dropMaterial(type,x,y,z){
+ if(type==="wood")state.wood++;
+ else if(type==="stone")state.stone++;
+ else state.materials[type]=(state.materials[type]||0)+1;
+ const col={grass:0x7fc95a,dirt:0x8a6a48,wood:0xb98a53,stone:0x9aa1a8,glass:0xbfe8ea,sand:0xe4cf8a}[type]||0xffffff;
+ burst(x,z,{y,color:col,count:14,up:.1,strength:5,noLight:true});
+}
+function completeMining(m){
+ if(m.kind==="placed"){
+  const idx=placedBlocks.indexOf(m.ref);
+  if(idx<0)return;
+  const b=m.ref;
+  scene.remove(b.mesh);
+  placedBlocks.splice(idx,1);
+  dropMaterial(b.type,b.x+.5,b.y+.5,b.z+.5);
+  Sound.build();
+  toast(`⛏️ Rozkuty klocek! +1 ${blockNames[blockTypes.indexOf(b.type)]}`);
+ }else if(m.kind==="rock"){
+  const r=diggableRocks.find(rk=>rk.g===m.ref);
+  if(!r)return;
+  r.mined=true;r.g.visible=false;
+  if(r.siteRef){
+   revealTntSecret(r.siteRef,false);
+  }else{
+   dropMaterial("stone",r.x+.5,heightAt(Math.round(r.x),Math.round(r.z))+.4,r.z+.5);
+   Sound.pickup();
+   toast("🪨 Kamień wykopany! +1 Kamień");
+  }
+ }else if(m.kind==="terrain"){
+  const dropped=digTerrainColumn(m.tx,m.tz);
+  if(!dropped)return; // already dug by something else this same frame
+  dropMaterial(dropped,m.tx+.5,groundHeightAt(m.tx,m.tz)+1,m.tz+.5);
+  Sound.pickup();
+  toast(`⛏️ Wykopane! +1 ${blockNames[blockTypes.indexOf(dropped)]??dropped}`);
+ }
+ saveState();updateHUD();checkMain();
+}
+function updateMining(frameScale){
+ if(!actionHeld||buildMode||fcInCave){pickaxe.visible=false; if(mining)cancelMining(); return}
+ const tgt=findMineTarget();
+ if(!tgt){pickaxe.visible=false; if(mining)cancelMining(); return}
+ pickaxe.visible=true;
+ pickaxe.rotation.x=.25+Math.sin(t*20)*.28;
+ if(!mining||mining.ref!==tgt.ref){
+  mining={ref:tgt.ref,kind:tgt.kind,type:tgt.type,tx:tgt.tx,tz:tgt.tz,t:0,need:(HARDNESS[tgt.type]||1)*DIG_MS};
+ }
+ mining.t+=frameScale*16.6667;
+ setMiningUI(mining.t/mining.need,`⛏️ Kopanie: ${blockNames[blockTypes.indexOf(mining.type)]||mining.type}`);
+ if(mining.t>=mining.need){
+  const done=mining;mining=null;setMiningUI(0,"");
+  completeMining(done);
+ }
+}
+
+/* ---------- TNT: place it like any block, tap E to arm it, run, BOOM ----------
+   Never required to finish the main story — a pure bonus toy. */
+const TNT_RADIUS=2.6;
+let camShakeMag=0;
+function nearestTNT(){
+ let b=null,bd=3;
+ for(const rec of placedBlocks){
+  if(rec.type!=="tnt"||rec.armed)continue;
+  const d=Math.hypot(hero.position.x-(rec.x+.5),hero.position.z-(rec.z+.5));
+  if(d<bd){bd=d;b=rec}
+ }
+ return b;
+}
+function armTNT(rec){
+ if(rec.armed)return;
+ rec.armed=true;rec.fuse=2500;rec.tickAt=0;
+ toast("💣 TNT — PODŁÓŻ! Uciekaj! 💨");
+}
+function detonate(rec){
+ const idx=placedBlocks.indexOf(rec);
+ if(idx<0)return; // already gone (e.g. chained by an earlier blast this same frame)
+ placedBlocks.splice(idx,1);
+ scene.remove(rec.mesh);
+ const ex=rec.x+.5, ez=rec.z+.5, ey=rec.y+.5;
+ Sound.boom();
+ camShakeMag=0.55;
+ burst(ex,ez,{y:ey+.3,color:0xff8a3d,count:46,up:.16,r:1.6,strength:16});
+ burst(ex,ez,{y:ey+.5,color:0xffe6a0,count:20,up:.22,r:.8,strength:10,noLight:true});
+ const fl=document.createElement("div");
+ fl.style="position:fixed;inset:0;background:radial-gradient(circle,#fff6d6ee,#ffae5c66 45%,transparent 75%);z-index:45;pointer-events:none;transition:opacity .45s";
+ document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),650);
+ /* destroy nearby placed blocks + natural rocks, with a sane cap so it never rains items */
+ let destroyed=0;const CAP=14;
+ const blockTargets=placedBlocks.filter(b=>b!==rec&&!inTntSafeZone(b.x+.5,b.z+.5)&&Math.hypot(b.x+.5-ex,b.z+.5-ez)<=TNT_RADIUS);
+ for(const b of blockTargets){
+  if(destroyed>=CAP)break;
+  if(b.type==="tnt"){detonate(b);destroyed++;continue;} // chain reaction
+  const bi=placedBlocks.indexOf(b);
+  if(bi<0)continue; // could have been chain-detonated already
+  placedBlocks.splice(bi,1);scene.remove(b.mesh);
+  dropMaterial(b.type,b.x+.5,b.y+.5,b.z+.5);
+  destroyed++;
+ }
+ const rockTargets=diggableRocks.filter(r=>!r.mined&&!inTntSafeZone(r.x,r.z)&&Math.hypot(r.x-ex,r.z-ez)<=TNT_RADIUS);
+ for(const r of rockTargets){
+  if(destroyed>=CAP)break;
+  r.mined=true;r.g.visible=false;
+  if(r.siteRef){revealTntSecret(r.siteRef,false);}
+  else{dropMaterial("stone",r.x+.5,heightAt(Math.round(r.x),Math.round(r.z))+.4,r.z+.5);}
+  destroyed++;
+ }
+ const treeTargets=trees.filter(tr=>tr.g.parent&&Math.hypot(tr.x-ex,tr.z-ez)<=TNT_RADIUS&&!inTntSafeZone(tr.x,tr.z));
+ for(const tr of treeTargets){
+  if(destroyed>=CAP)break;
+  scene.remove(tr.g);state.wood++;destroyed++;
+ }
+ /* crater the natural terrain too — one layer per tile in range, same shared dig function + cap */
+ const cx0=Math.round(ex),cz0=Math.round(ez),rad=Math.ceil(TNT_RADIUS);
+ for(let tx=cx0-rad;tx<=cx0+rad&&destroyed<CAP;tx++)for(let tz=cz0-rad;tz<=cz0+rad&&destroyed<CAP;tz++){
+  if(Math.hypot(tx+.5-ex,tz+.5-ez)>TNT_RADIUS)continue;
+  if(inTntSafeZone(tx+.5,tz+.5))continue;
+  const dropped=digTerrainColumn(tx,tz);
+  if(dropped){dropMaterial(dropped,tx+.5,groundHeightAt(tx,tz)+1,tz+.5);destroyed++;}
+ }
+ saveState();updateHUD();checkMain();
+}
+function updateTNT(frameScale){
+ for(const rec of placedBlocks){
+  if(rec.type!=="tnt")continue;
+  if(!rec.armed){
+   if(rec.mesh.material!==mat.tnt)rec.mesh.material.color.copy(mat.tnt.color); // stays plain red until armed
+   continue;
+  }
+  rec.fuse-=frameScale*16.6667;
+  const now=performance.now();
+  const blinkOn=Math.floor(now/140)%2===0;
+  rec.mesh.material.color.set(blinkOn?0xffffff:0xd6362c);
+  rec.mesh.material.emissive=rec.mesh.material.emissive||new THREE.Color(0);
+  rec.mesh.material.emissive.set(blinkOn?0xffcc55:0x000000);
+  if(now-(rec.tickAt||0)>180){rec.tickAt=now;Sound.tick();}
+  if(rec.fuse<=0)detonate(rec);
+ }
+}
+
+/* ---------- PARTICLE FX + reactive light ---------- */
+const fx=[];
+const fxLight=new THREE.PointLight(0xffffff,0,15);fxLight.visible=false;scene.add(fxLight);
+let fxLightLife=0;
+function pulseLight(x,y,z,color,strength=6){
+ fxLight.position.set(x,y,z);fxLight.color.set(color);fxLight.intensity=strength;fxLight.visible=true;fxLightLife=26;
+}
+const fxGeo=new THREE.BoxGeometry(.12,.12,.12);
+function burst(x,z,opts){
+ opts=opts||{};
+ const y0=(opts.y!=null?opts.y:heightAt(Math.round(x),Math.round(z))+1);
+ const n=opts.count||30, col=opts.color||0xffef74, up=opts.up||.07, spread=opts.spread||.06;
+ for(let i=0;i<n;i++){
+  const m=new THREE.Mesh(fxGeo,new THREE.MeshBasicMaterial({color:col}));
+  m.position.set(x+(Math.random()-.5)*(opts.r||1),y0+Math.random()*1.4,z+(Math.random()-.5)*(opts.r||1));
+  const s=.6+Math.random()*1.1;m.scale.setScalar(s);
+  m.userData={v:new THREE.Vector3((Math.random()-.5)*spread,up*(.5+Math.random()),(Math.random()-.5)*spread),life:34+Math.random()*22,spin:(Math.random()-.5)*.3};
+  scene.add(m);fx.push(m);
+ }
+ if(!opts.noLight)pulseLight(x,y0+.6,z,col,opts.strength||6);
+}
+function puff(x,y,z,color){ // dust for building
+ for(let i=0;i<12;i++){
+  const m=new THREE.Mesh(fxGeo,new THREE.MeshBasicMaterial({color:color||0xc9a06a,transparent:true,opacity:.9}));
+  m.position.set(x+(Math.random()-.5),y+Math.random()*.4,z+(Math.random()-.5));
+  m.scale.setScalar(1+Math.random());
+  m.userData={v:new THREE.Vector3((Math.random()-.5)*.05,.01+Math.random()*.03,(Math.random()-.5)*.05),life:24+Math.random()*14,spin:(Math.random()-.5)*.2};
+  scene.add(m);fx.push(m);
+ }
+}
+function updateFX(){
+ for(let i=fx.length-1;i>=0;i--){
+  const q=fx[i];const u=q.userData;
+  q.position.add(u.v);u.v.y-=.0022;u.life--;
+  q.rotation.x+=u.spin;q.rotation.y+=u.spin*.7;
+  if(u.life<12){const k=u.life/12;q.scale.setScalar(q.scale.x*.92);if(q.material.opacity!=null)q.material.opacity=k}
+  if(u.life<=0){scene.remove(q);if(q.material.dispose)q.material.dispose();fx.splice(i,1)}
+ }
+ if(fxLightLife>0){fxLightLife--;fxLight.intensity*=.9;if(fxLightLife<=0){fxLight.visible=false;fxLight.intensity=0}}
+}
+
+/* ---------- LIGHTWEIGHT WEB AUDIO (no files) ---------- */
+const Sound=(()=>{
+ let ctx=null,master=null;
+ function ready(){
+  if(ctx)return true;
+  try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.32;master.connect(ctx.destination);}catch(e){ctx=null}
+  return !!ctx;
+ }
+ function resume(){ if(ready()&&ctx.state==="suspended")ctx.resume(); }
+ function tone(freq,t0,dur,type,vol,slideTo){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(freq,t0);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||.2,t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0008,t0+dur);
+  o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.02);
+ }
+ function noise(t0,dur,vol){
+  const n=ctx.createBufferSource(),buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate);
+  const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  n.buffer=buf;const g=ctx.createGain();g.gain.value=vol||.15;const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=1800;
+  n.connect(f);f.connect(g);g.connect(master);n.start(t0);n.stop(t0+dur);
+ }
+ const api={
+  resume,
+  pickup(){ if(!ready())return;const n=ctx.currentTime;tone(680,n,.1,"triangle",.16,980);tone(1180,n+.06,.12,"sine",.1); },
+  success(){ if(!ready())return;const n=ctx.currentTime;[523,659,784,1046].forEach((f,i)=>tone(f,n+i*.07,.22,"triangle",.14)); },
+  step(){ if(!ready())return;const n=ctx.currentTime;[659,880,1175].forEach((f,i)=>tone(f,n+i*.09,.28,"sine",.15));tone(392,n,.4,"triangle",.1); },
+  build(){ if(!ready())return;const n=ctx.currentTime;tone(150,n,.14,"square",.18,90);noise(n,.09,.12); },
+  dialog(){ if(!ready())return;const n=ctx.currentTime;tone(430,n,.09,"sine",.12);tone(560,n+.05,.08,"sine",.08); },
+  cave(){ if(!ready())return;const n=ctx.currentTime;tone(120,n,.7,"sine",.2,60);tone(180,n,.7,"sine",.08,90);noise(n,.4,.05); },
+  animal(kind){ if(!ready())return;const n=ctx.currentTime;const base=kind==="chicken"?720:kind==="sheep"?300:kind==="rabbit"?520:380;tone(base,n,.13,"square",.12,base*1.3);tone(base*1.5,n+.08,.1,"sine",.06); },
+  secret(){ if(!ready())return;const n=ctx.currentTime;[1250,1560,1900,2400].forEach((f,i)=>tone(f,n+i*.05,.3,"sine",.09)); },
+  heart(){ if(!ready())return;const n=ctx.currentTime;[261,329,392,523,659].forEach((f,i)=>tone(f,n+i*.12,1.6,"sine",.13));tone(130,n,1.8,"sine",.12);tone(90,n+.2,1.6,"sine",.09); },
+  tick(){ if(!ready())return;const n=ctx.currentTime;tone(1400,n,.05,"square",.1); },
+  boom(){ if(!ready())return;const n=ctx.currentTime;noise(n,.5,.32);tone(70,n,.55,"sine",.28,32);tone(140,n,.3,"square",.12,50); }
+ };
+ return api;
+})();
+
+
+/* ---------- missions / guide ---------- */
+const guide=new THREE.Mesh(new THREE.ConeGeometry(.4,.9,4),new THREE.MeshStandardMaterial({color:0xffe34d,emissive:0x8e7600,emissiveIntensity:1.1}));
+scene.add(guide);
+const guideDots=[];const guideDotGeo=new THREE.BoxGeometry(.2,.2,.2);for(let i=0;i<4;i++){const d=new THREE.Mesh(guideDotGeo,new THREE.MeshBasicMaterial({color:0xffef6f,transparent:true,opacity:.7}));scene.add(d);guideDots.push(d)}
+/* bright "THIS TREE" marker — only while the wood step is active, sits on the tree guidance points at.
+   Gold so it pops against green foliage. */
+const woodMark=new THREE.Mesh(new THREE.BoxGeometry(2.7,3.6,2.7),new THREE.MeshBasicMaterial({color:0xffe14d,transparent:true,opacity:0,depthWrite:false}));
+woodMark.visible=false;scene.add(woodMark);
+const woodRing=new THREE.Mesh(new THREE.BoxGeometry(3.6,.16,3.6),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:0,depthWrite:false}));
+woodRing.visible=false;scene.add(woodRing);
+function goal(){return getNextGuidance().target||null;}
+function nearestGoalTree(){let best=null,bd=Infinity;for(const t of trees){if(!t.g.parent)continue;const d=t.g.position.distanceTo(hero.position);if(d<bd){bd=d;best=t}}return best}
+function nearestGoalChest(){let best=null,bd=Infinity;for(const c of chests){if(c.g.userData.opened||!c.g.visible)continue;const d=Math.hypot(hero.position.x-(c.x+.5),hero.position.z-(c.z+.5));if(d<bd){bd=d;best=c}}return best}
+const _gdir=new THREE.Vector3();
+function updateGuide(){
+ // mark the exact tree the guidance wants, so a child instantly knows "THIS tree"
+ const st=guidanceStage();
+ const wantTree=!fcInCave && (st===2 || (st===4 && state.wood<3));
+ const wantChest=!fcInCave && st===4 && state.wood>=3 && state.stone<2;
+ const gt=wantTree?nearestGoalTree():null;
+ const gc=(!gt&&wantChest)?nearestGoalChest():null;
+ const mp=gt?gt.g.position:gc?gc.g.position:null;
+ if(mp){
+  const now=performance.now();
+  woodMark.visible=true;woodMark.position.set(mp.x,mp.y+(gc?1.0:1.9),mp.z);
+  woodMark.material.opacity=.14+Math.sin(now*.005)*.07;woodMark.rotation.y+=.012;
+  woodRing.visible=true;woodRing.position.set(mp.x,mp.y+.09,mp.z);
+  woodRing.material.opacity=.3+Math.sin(now*.006)*.14;
+  const s=1+Math.sin(now*.005)*.06;woodRing.scale.set(s,1,s);
+ }else{woodMark.visible=false;woodRing.visible=false}
+ const g=goal();
+ if(!g){guide.visible=false;guideDots.forEach(x=>x.visible=false);return}
+ _gdir.subVectors(g,hero.position);_gdir.y=0;
+ const dist=Math.max(.1,_gdir.length());_gdir.normalize();
+ // gentle floating marker over the goal (the "here it is")
+ guide.visible=true;guide.position.copy(g);guide.position.y+=1.9+Math.sin(performance.now()*.004)*.22;
+ guide.rotation.z=-Math.atan2(_gdir.x,_gdir.z);
+ // a short breadcrumb hint that only starts near Franek and fades out — not a full GPS line,
+ // and it disappears once he is basically there
+ const show=dist>4.5;
+ const now=performance.now();
+ for(let i=0;i<guideDots.length;i++){
+  const d=guideDots[i];
+  if(!show){d.visible=false;continue}
+  const reach=Math.min(dist-2,1.6+i*1.4); // only the first few metres of the path
+  d.visible=true;
+  d.position.set(hero.position.x+_gdir.x*reach,hero.position.y+.35+Math.sin(now*.006+i)*.12,hero.position.z+_gdir.z*reach);
+  d.material.opacity=Math.max(.12,.6-i*.14);
+  d.rotation.y+=.05;
+ }
+}
+
+/* ---------- movement ---------- */
+function updateIntro(now){
+ if(!introState.active) return;
+ const elapsed=now-introState.startedAt;
+ const p=Math.min(1,elapsed/2400);
+ const ease=p<1?1-Math.pow(1-p,2):1;
+ introStar.visible=true; introLight.visible=true;
+ introStar.position.lerpVectors(introState.starStart,introState.starEnd,ease);
+ introStar.position.y += Math.sin(elapsed*0.01)*0.12;
+ introStar.rotation.y+=0.08; introStar.rotation.x+=0.05;
+ introLight.position.copy(introStar.position);
+ introLight.intensity=20 + Math.sin(elapsed*0.016)*5;
+ if(elapsed>2300 && !introState.friendMoved){
+  npc.rotation.y=Math.atan2(hero.position.x-npc.position.x,hero.position.z-npc.position.z);
+  introState.friendMoved=true;
+ }
+ if(elapsed>2600 && !introState.dialogShown){
+  showDialog("Złoty Przyjaciel",getNpcLines("golden-friend"));
+  introState.dialogShown=true;
+ }
+ if(elapsed>4200 && introState.active){
+  introState.active=false;
+  introState.done=true;
+  introStar.visible=false;
+  introLight.visible=false;
+  burst(crystalX,crystalZ);
+  if(crystal.parent)crystalLight.intensity=20;
+ }
+}
+
+function updateHero(frameScale=1){
+ const move=new THREE.Vector3(
+  (keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),0,
+  (keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)
+ );
+ if(move.lengthSq()){move.normalize().multiplyScalar(.14*frameScale);hero.position.add(move);hero.rotation.y=Math.atan2(move.x,move.z)}
+ if(fcInCave){
+  hero.position.x=Math.max(32.2,Math.min(63.5,hero.position.x));hero.position.z=Math.max(2.2,Math.min(9.8,hero.position.z));
+  const floorY=2.1;
+  if(keys.space&&hero.position.y<=floorY+.04)vy=.22;
+  vy-=.011*frameScale;hero.position.y+=vy*frameScale;
+  if(hero.position.y<=floorY){hero.position.y=floorY;vy=0}
+  return;
+ }
+ hero.position.x=Math.max(-27,Math.min(27,hero.position.x));hero.position.z=Math.max(-27,Math.min(27,hero.position.z));
+
+ const support=supportHeightAt(hero.position.x,hero.position.z);
+ if(keys.space && hero.position.y<=support+.04)vy=.22;
+ vy-=.011*frameScale;
+ hero.position.y+=vy*frameScale;
+ if(hero.position.y<=support){hero.position.y=support;vy=0}
+}
+function updateAnimals(){
+ for(const animal of animals)updateAnimalAI(animal);
+}
+function updateAnimalAI(animal){
+ const delta=.0167;
+ animal.timer-=delta;
+ if(animal.state==="idle"&&animal.timer<=0){
+  const angle=Math.random()*Math.PI*2;animal.vx=Math.cos(angle)*.012;animal.vz=Math.sin(angle)*.012;animal.state="wander";animal.timer=1.4+Math.random()*2.2;
+ }
+ if(animal.state==="wander"){
+  const nextX=animal.o.position.x+animal.vx,nextZ=animal.o.position.z+animal.vz;
+  const homeDistance=Math.hypot(nextX-(animal.homeX+.0),nextZ-(animal.homeZ+.0));
+  if(Math.abs(nextX)>27||Math.abs(nextZ)>27||homeDistance>9){
+   const angle=Math.atan2(animal.homeZ-animal.o.position.z,animal.homeX-animal.o.position.x);animal.vx=Math.cos(angle)*.012;animal.vz=Math.sin(angle)*.012;
+  }else{animal.o.position.x=nextX;animal.o.position.z=nextZ}
+  if(animal.timer<=0){animal.state="idle";animal.timer=1+Math.random()*2.5;animal.vx=0;animal.vz=0}
+ }
+ if(animal.state==="pause"&&animal.timer<=0){animal.state="idle";animal.timer=1.5+Math.random()*2}
+ animal.o.position.x=Math.max(-27,Math.min(27,animal.o.position.x));animal.o.position.z=Math.max(-27,Math.min(27,animal.o.position.z));
+ const groundY=heightAt(Math.round(animal.o.position.x),Math.round(animal.o.position.z));
+ if(animal.vx||animal.vz)animal.o.rotation.y=Math.atan2(animal.vx,animal.vz);
+ const now=performance.now(),ph=animal.homeX*1.7+animal.homeZ;
+ const walking=animal.state==="wander";
+ const react=animal.reactUntil>now;
+ // hop on reaction
+ animal.hop=(animal.hop||0)*0.86;
+ let y=groundY + (animal.hop>0.02?Math.abs(Math.sin((900-Math.max(0,animal.reactUntil-now))*.02))*.6*animal.hop:0);
+ y+=walking?Math.abs(Math.sin(now*.009+ph))*.05:Math.sin(now*.003+ph)*.015; // walk bounce / idle breathe
+ animal.o.position.y=y;
+ animal.o.rotation.z=walking?Math.sin(now*.007+ph)*.04:0;
+ animal.o.rotation.x=react?Math.sin(now*.03)*.12:0;
+ const P=animal.o.userData.parts;
+ if(P){
+  const gait=walking?Math.sin(now*.018+ph):0;
+  P.legs&&P.legs.forEach((l,i)=>{l.rotation.x=gait*(i%2?-.5:.5)});
+  if(P.head)P.head.rotation.z=Math.sin(now*.002+ph)*.12+(react?Math.sin(now*.05)*.2:0);
+  if(P.tail){ if(animal.k==="fox"||animal.k==="rabbit")P.tail.rotation.z=Math.sin(now*.01+ph)*.2; else P.tail.rotation.y=Math.sin(now*.02+ph)*.5; }
+  P.ears&&P.ears.forEach((e,i)=>{e.rotation.x=(react?Math.sin(now*.04+i)* .4:Math.sin(now*.004+i+ph)*.08)});
+  if(P.wing&&P.wing.length){const f=react?Math.sin(now*.05)*.9:(walking?Math.sin(now*.03)*.3:0);P.wing[0].rotation.z=-f;P.wing[1].rotation.z=f;}
+ }
+}
+
+/* ---------- minimap ---------- */
+const mapCtx=document.getElementById("mapCanvas").getContext("2d");
+function drawMap(){
+ const w=140,h=140;mapCtx.clearRect(0,0,w,h);mapCtx.fillStyle="#6dbd61";mapCtx.fillRect(0,0,w,h);
+ mapCtx.fillStyle="#58b7db";mapCtx.fillRect(0,70,45,25);
+ mapCtx.fillStyle="#6e7579";mapCtx.fillRect(98,0,42,70);
+ for(const t of trees){if(!t.g.parent)continue;mapCtx.fillStyle="#277541";mapCtx.fillRect((t.x+30)*2.25,(t.z+30)*2.25,4,4)}
+ for(const c of chests){if(!c.g.userData.opened&&c.g.visible){mapCtx.fillStyle="#e9c64f";mapCtx.fillRect((c.x+30)*2.25,(c.z+30)*2.25,5,5)}}
+ const g=goal();if(g){mapCtx.fillStyle="#ffe34d";mapCtx.beginPath();mapCtx.arc((g.x+30)*2.25,(g.z+30)*2.25,5,0,Math.PI*2);mapCtx.fill()}
+ mapCtx.fillStyle="#fff";mapCtx.beginPath();mapCtx.arc((hero.position.x+30)*2.25,(hero.position.z+30)*2.25,5,0,Math.PI*2);mapCtx.fill();
+}
+
+/* build bar */
+for(let i=0;i<blockTypes.length;i++){
+ const b=document.createElement("button");b.className="slot";b.textContent=i+1;b.title=blockNames[i];b.onclick=()=>{selected=i+1;updateBuildbar();updateHUD()};document.getElementById("buildbar").appendChild(b)
+}
+function updateBuildbar(){document.querySelectorAll(".slot").forEach((b,i)=>b.classList.toggle("sel",i===selected-1))}
+updateBuildbar();
+
+/* decorative starter home */
+function buildHomeVisual(){
+ const wallMat=new THREE.MeshStandardMaterial({color:0x9a6a3e,roughness:.9});
+ const roofMat=new THREE.MeshStandardMaterial({color:0x7a3f2c,roughness:.85});
+ for(let x=-2;x<=2;x++)for(let z=12;z<=16;z++)if(Math.abs(x)===2||z===12||z===16){
+   const m=new THREE.Mesh(cubeGeo,wallMat);m.position.set(x+.5,heightAt(x,z)+.5,z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m)
+ }
+ // compact hipped roof (single low pyramid) + ridge trim + door
+ const g=heightAt(0,14);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(3.05,1.7,4),roofMat);
+ roof.position.set(.5,g+1.85,14.5);roof.rotation.y=Math.PI/4;roof.castShadow=true;roof.receiveShadow=true;scene.add(roof);
+ const eave=new THREE.Mesh(new THREE.BoxGeometry(4.6,.18,4.6),mat.bark);eave.position.set(.5,g+1.05,14.5);eave.castShadow=true;scene.add(eave);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(.9,1.4,.15),mat.bark);door.position.set(.5,g+.7,16.55);scene.add(door);
+}
+buildHomeVisual();
+/* restore whatever crafting already produced last session — silent, no fanfare */
+if(state.campfire)buildCampfireVisual(true);
+if(state.bridge)buildBridgeVisual(true);
+for(let _i=0;_i<Math.min(state.lanterns||0,lanternSlots.length);_i++)buildLanternVisual(true);
+if(state.house)upgradeHomeVisual(true);
+if(campfireObj)campfireObj.lit=1; // restored fire starts already lit, no re-ramp
+for(const _l of lanternObjs)_l.light.intensity=4; // restored lanterns start fully lit
+restorePlacedBlocks();
+
+/* ---------- GAME LOOP ---------- */
+let t=0;let previousFrameTime=performance.now();
+function animate(){
+ requestAnimationFrame(animate);const now=performance.now();const frameScale=Math.min(30,(now-previousFrameTime)/16.6667);previousFrameTime=now;t+=.01;
+ if(started){
+  updateIntro(now);
+  updateHero(frameScale);updateAnimals();updateFCAnimals();updateGuide();updateFX();updateFCPreview();updateFCCave();updateMining(frameScale);updateTNT(frameScale);updateCampfireFX();updateLanternsFX();updateExploration();
+  const prompt=interactionPrompt();
+  const hint=document.getElementById("hint");
+  hint.textContent=prompt||"WASD / strzałki • Spacja skok • klik / E akcja • 1–7 wybór klocka • B budowanie";
+  hint.classList.toggle("show",Boolean(prompt));
+  for(let i=0;i<npcFrames.length;i++){
+   const o=npcFrames[i];o.position.y=(o.userData.fcBaseY||o.position.y)+Math.sin(t*2+i)*.035;
+   const ud=o.userData;
+   if(ud.leftArm&&ud.leftArm.visible)ud.leftArm.rotation.x=Math.sin(t*1.6+i)*.12;
+   if(ud.rightArm&&ud.rightArm.visible)ud.rightArm.rotation.x=-Math.sin(t*1.6+i)*.12;
+   if(ud.head)ud.head.rotation.y=Math.sin(t*.7+i*2)*.28;
+  }
+  for(const c of collectibles)if(!c.got){c.mesh.position.y=heightAt(c.x,c.z)+.8+Math.sin(t*2.5+c.x)*.1;c.mesh.rotation.y+=.03}
+  for(const b of fcBerries)if(b.m.parent)b.m.position.y=heightAt(b.x,b.z)+.48+Math.sin(t*2+b.x)*.09;
+  worldFX();
+  updateSecrets();
+  updateLandmarks();
+  let desired;
+  if(fcInCave){
+   const p=getFCCaveCameraPosition();
+   desired=new THREE.Vector3(p.x,p.y,p.z);
+  }else{
+   const o=camOffsets();
+   desired=new THREE.Vector3(hero.position.x,hero.position.y+o.up,hero.position.z+o.back);
+   desired.z=Math.min(desired.z,28.5);desired.x=Math.max(-28.5,Math.min(28.5,desired.x));
+  }
+  camera.position.lerp(desired,.075);
+  if(camShakeMag>0){camera.position.x+=(Math.random()-.5)*camShakeMag;camera.position.y+=(Math.random()-.5)*camShakeMag;camShakeMag*=.88;if(camShakeMag<0.003)camShakeMag=0;}
+  if(fcInCave){
+   // hard box — the camera is gameplay-relevant here, it must never end up past a wall
+   camera.position.x=Math.max(31,Math.min(65,camera.position.x));
+   camera.position.z=Math.max(3,Math.min(12.3,camera.position.z));
+   camera.position.y=Math.max(hero.position.y+4.2,Math.min(hero.position.y+8.2,camera.position.y));
+  }
+  camera.lookAt(hero.position.x,hero.position.y+(camera.aspect<1?3.1:1.8),hero.position.z);
+  renderer.render(scene,camera);
+  fcDiscover.textContent=`🌟 Odkrycia: ${(state.stars||0)+(state.fireflies||0)+(state.berries||0)}`;
+ }
+}
+/* ---------- LIVING WORLD VISUALS (one place, called from animate) ---------- */
+const _wv=new THREE.Vector3();
+function worldFX(){
+ // water surface waves
+ if(!fcInCave){
+  const pos=waterGeo.attributes.position.array;
+  for(let i=0;i<pos.length;i+=3){
+   const bx=waterBase[i], bz=waterBase[i+2];
+   pos[i+1]=waterBase[i+1]+Math.sin(bx*.6+t*3)*.09+Math.cos(bz*.5-t*2.3)*.07;
+  }
+  waterGeo.attributes.position.needsUpdate=true;
+  for(const fb of shoreFoam.children){fb.position.y=Math.sin(t*3+fb.userData.ph)*.12;fb.material.opacity=.7+Math.sin(t*2+fb.userData.ph)*.25;}
+  // waterfall
+  for(const s of wfSheets){s.material.opacity=(.45+Math.sin(t*9+s.position.z*3)*.14);}
+  for(const dp of wfDrops){dp.position.y-=.16+Math.random()*.06;if(dp.position.y<1.6){dp.position.y=4.4+Math.random()*.6;dp.position.x=wfX+(Math.random()-.5)*1.5}}
+  for(const m of wfMist){m.position.y+=m.userData.sp;m.material.opacity=.2+Math.sin(t*2+m.userData.ph)*.12;if(m.position.y>m.userData.base+1.4)m.position.y=m.userData.base;}
+  splash.material.opacity=.7+Math.sin(t*6)*.2;
+  // trees sway
+  for(const tr of trees){if(tr.g.parent&&tr.crown)tr.crown.rotation.z=Math.sin(t*1.4+tr.phase)*tr.sway;}
+  // entrance torches flicker
+  for(const et of entTorches){const f=.8+Math.sin(t*18+et.ph)*.2+Math.random()*.15;et.flame.scale.set(.28*f,.55*f,.28*f);et.fl.intensity=5.5*f;}
+  // crystal shrine
+  if(crystal.parent){
+   crystal.rotation.y+=.02;crystal.position.y=crystalPos.y+Math.sin(t*2.2)*.16;
+   crystalCore.position.copy(crystal.position);crystalCore.rotation.y-=.03;
+   crystalLight.intensity=11+Math.sin(t*4)*3;
+   crystalShards.forEach((s,i)=>{s.m.visible=true;const a=t*1.5+s.off;s.m.position.set(crystal.position.x+Math.cos(a)*s.r,crystal.position.y+Math.sin(a*1.7)*.3,crystal.position.z+Math.sin(a)*s.r);s.m.rotation.y+=.1});
+  }
+ }
+ // cave life
+ if(fcInCave){
+  // lantern follows Franek so nothing is ever pitch black around him
+  caveHeroLight.position.set(hero.position.x,hero.position.y+1.7,hero.position.z);
+  caveHeroLight.intensity=170+Math.sin(t*10)*10;
+  let nearest=null,nd=1e9;
+  for(let i=0;i<fcCaveGems.length;i++){
+   const g=fcCaveGems[i];
+   if(g.visible){g.rotation.y+=.02;const gf=fcCaveGemFx[i];if(gf){
+     gf.core.rotation.y-=.04;gf.halo.rotation.y+=.02;gf.halo.material.opacity=.3+Math.sin(t*4+i)*.2;gf.halo.scale.setScalar(2.1+Math.sin(t*3+i)*.35);
+     if(gf.sparkle){const a=t*1.3+gf.ph;gf.sparkle.position.set(g.position.x+Math.cos(a)*.5,g.position.y+Math.sin(a*1.8)*.35+.15,g.position.z+Math.sin(a)*.5);gf.sparkle.material.opacity=.5+Math.sin(t*3+gf.ph)*.3;}
+     if(gf.glow)gf.glow.intensity=34+Math.sin(t*3.5+i)*9;
+   }
+    const d=Math.hypot(hero.position.x-g.position.x,hero.position.z-g.position.z);if(d<nd){nd=d;nearest=g}}
+  }
+  if(nearest){gemLight.position.set(nearest.position.x,nearest.position.y+.4,nearest.position.z);gemLight.intensity=150+Math.sin(t*5)*18;}
+  const now=performance.now();
+  for(const ct of caveTorches){
+   const flare=now<ct.flareUntil?1.8:1;
+   const f=(.85+Math.sin(t*20+ct.ph)*.15)*flare;
+   ct.fm.scale.set(.26*f,.5*f,.26*f);ct.l.intensity=ct.baseIntensity*f;
+  }
+  for(const d of caveDust){d.position.y+=d.userData.sp;d.position.x=d.userData.ax+Math.sin(t*.6+d.userData.ph)*1.4;if(d.position.y>8)d.position.y=1.6;}
+  veinLight.intensity=110+Math.sin(t*3)*15;
+ }
+ // heart of the world
+ const heartOn=heart.visible;
+ heartGroup.visible=heartOn;heartCore.visible=heartOn;heartRing.visible=heartOn;heartRing2.visible=heartOn;
+ if(heartOn){
+  heart.rotation.y+=.012;
+  const by=heartPos.y+Math.sin(t*2)*.14;
+  heart.position.y=by;heartCore.position.copy(heart.position);heartCore.rotation.y-=.02;
+  heartRing.position.y=by;heartRing2.position.y=by;
+  heartRing.rotation.z+=.012;heartRing2.rotation.z-=.008;
+  const act=state.heartActivated;
+  heartLight.intensity+=((act?12+Math.sin(t*5)*4:2.6)-heartLight.intensity)*.06;
+  heartMat.emissiveIntensity=act?1.9+Math.sin(t*5)*.6:1.15;
+  heartColumn.material.opacity+=((act?.16+Math.sin(t*3)*.05:0)-heartColumn.material.opacity)*.05;
+  heartColumn.rotation.y+=.01;
+  heartStones.forEach((hs,i)=>{const s=act?(.35+Math.sin(t*2+i)*.06):.001;hs.cap.scale.setScalar(s);hs.cap.rotation.y+=.05});
+  heartOrbs.forEach((o,i)=>{o.visible=act;if(act){const a=t*1.1+i/heartOrbs.length*Math.PI*2;o.position.set(heart.position.x+Math.cos(a)*2.4,by+.6+Math.sin(a*1.6+i)*.5,heart.position.z+Math.sin(a)*2.4)}});
+  // shockwaves
+  for(const w of heartWaves){
+   if(w.t>=0){w.t+=.02;const r=1+w.t*9;w.m.scale.set(r,r,1);w.m.material.opacity=Math.max(0,.7-w.t*.7);if(w.t>1)w.t=-1;}
+  }
+  if(heartBoom>0){heartBoom-=.012;}
+ }
+}
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));});
+animate();
+
+/* ===== FRANEKCRAFT 4.0 EXPANSION ===== */
+const fcToast=(msg)=>toast(msg);
+const npcFrames=[npc,npc2,npc3];
+for(const o of npcFrames)o.userData.fcBaseY=o.position.y;
+
+
+/* ---------- NPC DIALOG ---------- */
+const fcDialog=document.createElement("div");
+fcDialog.id="fcDialog";
+fcDialog.style=`position:fixed;left:50%;bottom:11%;transform:translateX(-50%);
+width:min(88vw,680px);padding:18px 20px;border-radius:22px;background:#132f40ee;
+border:2px solid #ffffff44;color:#fff;font-weight:800;font-size:18px;line-height:1.35;
+z-index:40;display:none;box-shadow:0 16px 45px #0006;text-shadow:1px 1px #13242c;pointer-events:auto`;
+fcDialog.innerHTML=`<div id="fcName" style="font-size:13px;opacity:.7;margin-bottom:5px"></div>
+<div id="fcText"></div><button id="fcNext" class="uiBtn" style="margin-top:11px">Dalej ▶</button>`;
+document.body.appendChild(fcDialog);
+let fcLines=[],fcLine=0;
+function showDialog(name,lines){
+ fcLines=lines;fcLine=0;
+ document.getElementById("fcName").textContent=name;
+ document.getElementById("fcText").textContent=lines[0];
+ fcDialog.style.display="block";
+ Sound.dialog();
+}
+document.getElementById("fcNext").onclick=()=>{
+ advanceDialog();
+};
+
+/* ---------- EXTRA ANIMALS ---------- */
+const fcAnimals=[];
+[
+ ["sheep",-23,16],["pig",24,8],["chicken",-24,-12],["sheep",20,-18],
+ ["pig",-2,23],["chicken",9,22],["sheep",-18,-22],["pig",-10,-5]
+].forEach(([k,x,z],i)=>{
+ const o=makeAnimal(k);o.position.set(x,heightAt(x,z),z);scene.add(o);
+ fcAnimals.push({id:`animal-${i+7}`,o,k,vx:0,vz:0,phase:i,state:"idle",timer:1.2+i*.35,homeX:x,homeZ:z,reactUntil:0});
+});
+function updateFCAnimals(){
+ for(const animal of fcAnimals)updateAnimalAI(animal);
+}
+
+/* ---------- EXTRA COLLECTIBLES ---------- */
+const fcBerries=[];
+const berryMat=new THREE.MeshStandardMaterial({color:0xc44767,roughness:.65});
+[[-5,-7],[-9,-15],[3,-6],[12,16],[19,14],[-21,4],[20,0],[-25,-8]].forEach(([x,z])=>{
+ const m=new THREE.Mesh(cubeGeo,berryMat);m.scale.setScalar(.28);
+ m.position.set(x+.5,heightAt(x,z)+.48,z+.5);m.castShadow=true;scene.add(m);
+ fcBerries.push({m,x,z});
+});
+restoreWorldState();
+function nearestBerryFC(){
+ let best=null,bd=1.8;
+ for(const b of fcBerries){
+  if(!b.m.parent)continue;
+  const d=b.m.position.distanceTo(hero.position);
+  if(d<bd){bd=d;best=b}
+ }
+ return best;
+}
+
+/* ---------- CAVE: SEPARATE PLAY AREA (deeper, moodier) ---------- */
+const fcCave=new THREE.Group();scene.add(fcCave);fcCave.visible=false;
+const caveMats=[new THREE.MeshStandardMaterial({color:0x828e9a,roughness:.95}),new THREE.MeshStandardMaterial({color:0x929da8,roughness:.95}),new THREE.MeshStandardMaterial({color:0x767f8c,roughness:.95})];
+function fcCaveBox(x,y,z,sx,sy,sz,material){
+ const m=new THREE.Mesh(cubeGeo,material||caveMats[(Math.round(x)+Math.round(z))%3]);
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;fcCave.add(m);return m;
+}
+fcCaveBox(48,1.1,6,20,.9,15);          // floor
+fcCaveBox(48,9,6,20,1.2,15,caveMats[2]); // ceiling
+fcCaveBox(30,4.5,6,1,10,15);fcCaveBox(66,4.5,6,1,10,15); // end walls
+fcCaveBox(48,4.5,-1.5,20,10,1);fcCaveBox(48,4.5,13.5,20,10,1); // side walls
+// irregular blocky wall chunks for depth (axis-aligned)
+for(let i=0;i<28;i++){
+ const side=i%2?13:-1, x=32+Math.round(Math.random()*32), y=1.5+Math.round(Math.random()*6);
+ fcCaveBox(x,y,side+(side<0?0.6:-0.6),.7+Math.round(Math.random()*2)*.6,.7+Math.round(Math.random()*2)*.6,.7+Math.round(Math.random()*2)*.6);
+}
+// stalactites (ceiling) + stalagmites (floor) — stepped cube stacks
+// keep clear of the 5 fixed gem spots so a random stalagmite never grows in front of / inside a crystal
+const fcCaveGemSpots=[[36,5],[42,9],[51,5],[57,10],[62,4]];
+function fcNearGemSpot(x,z){return fcCaveGemSpots.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<2.6||Math.hypot(x+1.6-gx,z-gz)<2.6)}
+for(let i=0;i<14;i++){
+ let x,z,tries=0;
+ do{x=34+Math.round(Math.random()*28);z=1+Math.round(Math.random()*9);tries++}while(fcNearGemSpot(x,z)&&tries<12);
+ if(fcNearGemSpot(x,z))continue; // couldn't find a clear spot after 12 tries — skip rather than risk blocking a gem
+ const steps=2+((Math.random()*2)|0);
+ for(let k=0;k<steps;k++){const b=new THREE.Mesh(cubeGeo,caveMats[(i+k)%3]);const w=.42-k*.11;b.scale.set(w,.6,w);b.position.set(x,8.1-k*.6,z);fcCave.add(b)}
+ if(i%2){for(let k=0;k<2;k++){const b=new THREE.Mesh(cubeGeo,caveMats[(i+k)%3]);const w=.4-k*.14;b.scale.set(w,.55,w);b.position.set(x+1.6,1.75+k*.55,z);fcCave.add(b)}}
+}
+// glowing crystal vein in the back wall (stepped crystal blocks)
+for(let i=0;i<9;i++){
+ const v=new THREE.Mesh(cubeGeo,mat.crystal);v.scale.set(.28+Math.random()*.2,.45+Math.random()*.4,.28);
+ v.position.set(64.3,2+i*.7+Math.random()*.3,3+Math.random()*6);fcCave.add(v);
+}
+const veinLight=new THREE.PointLight(0x7cd6ff,110,30);veinLight.position.set(63,5,6);fcCave.add(veinLight);
+// bright base ambience + a wide entrance light so nothing goes pitch black
+const caveEntryLight=new THREE.PointLight(0xa8ddff,130,40);caveEntryLight.position.set(42,4.8,6);fcCave.add(caveEntryLight);
+const caveAmbient=new THREE.HemisphereLight(0xb2cbdc,0x57697a,3.4);fcCave.add(caveAmbient);
+// soft flat MINIMUM fill — just enough that nothing goes fully black; the torches/gems do the real work
+const caveFlatAmbient=new THREE.AmbientLight(0xa8bfd0,2.1);fcCave.add(caveFlatAmbient);
+/* a lantern that follows Franek so he can always see around him */
+const caveHeroLight=new THREE.PointLight(0xfff0d6,170,30,1.15);caveHeroLight.position.set(34,3.6,6);fcCave.add(caveHeroLight);
+// wall torches (warm flicker) — denser spacing so there's never a long dark stretch of tunnel,
+// alternating both side walls for readable depth (not just one flat wash of light)
+const caveTorches=[];
+for(let x=34;x<=62;x+=7){
+ const side=((x/7)|0)%2?-.7:12.7; // alternate near wall (z≈-1.5) / far wall (z≈13.5)
+ const flip=side<0?1:-1;
+ const br=new THREE.Mesh(cubeGeo,mat.bark);br.scale.set(.14,.7,.14);br.position.set(x,4.4,side);br.rotation.x=.4*flip;fcCave.add(br);
+ const fm=new THREE.Mesh(GEO.pyr,new THREE.MeshBasicMaterial({color:0xffb347}));fm.scale.set(.26,.5,.26);fm.position.set(x,4.95,side+.25*flip);fcCave.add(fm);
+ const l=new THREE.PointLight(0xffb457,130,20);l.position.set(x,4.95,side+.25*flip);fcCave.add(l);
+ caveTorches.push({fm,l,ph:Math.random()*6,baseIntensity:130,flareUntil:0});
+}
+// glowing gems (each with its own core + light — cheap now that fcCave is hidden on the surface)
+var fcCaveGems=[];
+const fcCaveGemFx=[];
+for(const [x,y,z] of [[36,2.4,5],[42,2.1,9],[51,3,5],[57,2.2,10],[62,3,4]]){
+ // own material clone (not the shared mat.crystal) so we can make cave gems extra emissive
+ // without changing how crystals look anywhere else in the game
+ const gemMat=mat.crystal.clone();gemMat.emissiveIntensity=4.6;
+ const c=new THREE.Mesh(cubeGeo,gemMat);c.scale.setScalar(1.05);c.rotation.set(.62,.785,.3);c.position.set(x,y,z);c.castShadow=true;fcCave.add(c);fcCaveGems.push(c);
+ const core=new THREE.Mesh(cubeGeo,mat.crystalCore);core.scale.setScalar(.6);core.position.set(x,y,z);fcCave.add(core);
+ const halo=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xbdf0ff,transparent:true,opacity:.4}));halo.scale.setScalar(2.1);halo.position.set(x,y,z);halo.userData.gemHalo=true;fcCave.add(halo);
+ // blocky rock cluster the gem sits on
+ for(const o of [[0,0,0,.9],[.5,-.1,.3,.6],[-.4,-.1,-.3,.6]]){const b=new THREE.Mesh(cubeGeo,caveMats[0]);b.scale.set(o[3],.5,o[3]);b.position.set(x+o[0],1.6+o[1],z+o[2]);fcCave.add(b)}
+ // a tiny orbiting sparkle + a dedicated soft light so every gem reads from a distance,
+ // not just the one the shared "head this way" gemLight is currently following
+ const sparkle=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xeaffff,transparent:true,opacity:.8}));
+ sparkle.scale.setScalar(.1);fcCave.add(sparkle);
+ const glow=new THREE.PointLight(0x9fe6ff,34,9);glow.position.set(x,y,z);fcCave.add(glow);
+ fcCaveGemFx.push({core,halo,y,sparkle,glow,ph:Math.random()*6});
+}
+// one bright light that always sits on the crystal Franek should head for
+const gemLight=new THREE.PointLight(0x9fe6ff,150,30);gemLight.position.set(36,3,5);fcCave.add(gemLight);
+// blocky exit frame + glowing portal
+const exitMat=new THREE.MeshBasicMaterial({color:0x9be6ff});
+const efTop=new THREE.Mesh(cubeGeo,exitMat);efTop.scale.set(.5,.5,4.6);efTop.position.set(31.2,5.3,6);fcCave.add(efTop);
+const efBot=efTop.clone();efBot.position.y=1.3;fcCave.add(efBot);
+const efL=new THREE.Mesh(cubeGeo,exitMat);efL.scale.set(.5,4.2,.5);efL.position.set(31.2,3.3,3.9);fcCave.add(efL);
+const efR=efL.clone();efR.position.z=8.1;fcCave.add(efR);
+const fcCavePortal=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:.4}));
+fcCavePortal.scale.set(.3,3.8,3.8);fcCavePortal.position.set(30.9,3.3,6);fcCave.add(fcCavePortal);
+const exitDayLight=new THREE.PointLight(0xfff2d0,6,12);exitDayLight.position.set(31,4,6);fcCave.add(exitDayLight);
+// drifting dust motes
+const caveDust=[];
+for(let i=0;i<24;i++){
+ const d=new THREE.Mesh(GEO.lowSphere,new THREE.MeshBasicMaterial({color:0xbfe6ff,transparent:true,opacity:.35}));
+ d.scale.setScalar(.04+Math.random()*.05);
+ d.position.set(33+Math.random()*30,1.6+Math.random()*6,1+Math.random()*10);
+ d.userData={sp:.003+Math.random()*.005,ph:Math.random()*6,ax:33+Math.random()*30};
+ fcCave.add(d);caveDust.push(d);
+}
+let fcInCave=false;
+
+if(typeof state.caveGems!=="number"){
+  // Older 4.0 saves did not track cave crystals separately.
+  // The original surface crystal counts as 1, so >=6 means all 5 cave gems were collected.
+  state.caveGems = (state.main>=7 || state.crystals>=6) ? 5 : 0;
+}
+syncFCCaveGems();
+function syncFCCaveGems(){
+  for(let i=0;i<fcCaveGems.length;i++){
+    const uncollected = i>=state.caveGems;
+    fcCaveGems[i].visible = uncollected;
+    if(fcCaveGemFx[i]){
+     fcCaveGemFx[i].core.visible=uncollected;fcCaveGemFx[i].halo.visible=uncollected;
+     if(fcCaveGemFx[i].sparkle)fcCaveGemFx[i].sparkle.visible=uncollected;
+     if(fcCaveGemFx[i].glow)fcCaveGemFx[i].glow.visible=uncollected;
+    }
+  }
+}
+updateHUD();
+checkMain();
+/* ---------- PASS B WOW #1: all 5 cave crystals collected — the cave itself reacts ----------
+   Reuses existing cave torches/lights/particles/camera-shake/screen-flash; no new systems. */
+function triggerCaveGemsFinale(){
+ const now=performance.now();
+ for(const ct of caveTorches)ct.flareUntil=now+1600;
+ veinLight.intensity=190;gemLight.intensity=210;
+ camShakeMag=Math.max(camShakeMag,0.35);
+ const fl=document.createElement("div");
+ fl.style="position:fixed;inset:0;background:radial-gradient(circle,#eafcffcc,#9fe6ff55 45%,transparent 75%);z-index:45;pointer-events:none;transition:opacity .9s";
+ document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),1300);
+ burst(hero.position.x,hero.position.z,{y:hero.position.y+1.2,color:0x9fe6ff,count:48,up:.16,strength:14});
+ [250,480,720].forEach(ms=>setTimeout(()=>burst(hero.position.x,hero.position.z,{y:hero.position.y+1.6,color:0xd6f7ff,count:16,up:.2,strength:6,noLight:true}),ms));
+ Sound.secret();
+ setTimeout(()=>Sound.heart(),260);
+}
+function enterFCCave(){
+ state.enteredCave=true;
+ checkActivities();
+ saveState(false);
+ fcInCave=true;fcCave.visible=true;hero.position.set(34,2,6);
+ // start the camera already at a safe, correctly-framed cave position — the per-frame lerp
+ // then just does its normal tiny smoothing instead of crawling in from the old surface framing
+ {const p=getFCCaveCameraPosition();camera.position.set(p.x,p.y,p.z);camera.lookAt(hero.position.x,hero.position.y+(camera.aspect<1?3.1:1.8),hero.position.z);}
+ scene.background=new THREE.Color(0x33495c);
+ scene.fog=new THREE.Fog(0x3c556a,38,150);
+ Sound.cave();
+ burst(34,6,{y:3,color:0x8fd0ff,count:22,up:.1,strength:8});
+ updateHUD(); // stage 5 -> 6 fires the "you're in the cave" celebration
+}
+function exitFCCave(){
+ fcInCave=false;fcCave.visible=false;hero.position.set(18,0,9);
+ scene.background=new THREE.Color(0x9ddcf7);scene.fog=new THREE.Fog(0x9ddcf7,42,115);
+ toast("🌤️ Wróciłeś na powierzchnię.");
+ updateHUD();
+}
+function updateFCCave(){
+ if(fcInCave){
+  hero.position.x=Math.max(32,Math.min(64,hero.position.x));
+  hero.position.z=Math.max(2,Math.min(10,hero.position.z));
+  if(hero.position.distanceTo(new THREE.Vector3(31.2,3.3,6))<2.8) {
+   // Exit with E or action
+  }
+  for(const c of fcCaveGems)if(c.parent)c.rotation.y+=.02;
+ }
+}
+
+/* ---------- BUILD PREVIEW ---------- */
+const fcPreview=new THREE.Mesh(
+ cubeGeo,
+ new THREE.MeshStandardMaterial({color:0x7ff39c,transparent:true,opacity:.42,depthWrite:false})
+);
+fcPreview.visible=false;scene.add(fcPreview);
+let fcBuildMode=false;
+function updateFCPreview(){
+ if(!fcBuildMode||fcInCave){fcPreview.visible=false;return}
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;dir.normalize();
+ const bx=Math.round(hero.position.x+dir.x*1.6),bz=Math.round(hero.position.z+dir.z*1.6);
+ const by=Math.round(supportHeightAt(bx+.5,bz+.5));
+ fcPreview.position.set(bx+.5,by+.5,bz+.5);fcPreview.visible=true;
+ const baseMat=mat[blockTypes[selected-1]];
+ if(baseMat&&baseMat.color)fcPreview.material.color.copy(baseMat.color);
+ fcPreview.material.opacity=.55+Math.sin(performance.now()*.006)*.08;
+}
+const fcBuildButton=document.createElement("button");
+fcBuildButton.className="uiBtn";fcBuildButton.textContent="🧱 Buduj (B)";fcBuildButton.onclick=toggleBuild;
+document.getElementById("menu").insertBefore(fcBuildButton,document.getElementById("bagBtn"));
+
+const fcDiscover=document.createElement("div");
+fcDiscover.id="fcDiscover";
+fcDiscover.style="position:fixed;right:12px;top:88px;padding:7px 10px;border-radius:12px;background:#17384dcc;color:#fff;font-weight:900;z-index:2;pointer-events:none;font-size:12px";
+document.body.appendChild(fcDiscover);
+
+/* read-only debug bridge for QA — does not affect gameplay */
+window.__fc={hero,camera,placedBlocks,diggableRocks,state:GAME_STATE,getMining:()=>mining,findMineTarget,setActionHeld:v=>{actionHeld=v},
+getFcInCave:()=>fcInCave,enterFCCave,exitFCCave,triggerCaveGemsFinale,
+getCaveLights:()=>({caveHeroLight:caveHeroLight.intensity,gemLight:gemLight.intensity,veinLight:veinLight.intensity,caveAmbient:caveAmbient.intensity,caveFlatAmbient:caveFlatAmbient.intensity,caveEntryLight:caveEntryLight.intensity,torches:caveTorches.map(c=>c.l.intensity)}),
+caveHeroLight,gemLight,veinLight,caveAmbient,caveFlatAmbient,caveEntryLight,caveTorches,caveMats,
+renderer,toneMappingExposure:()=>renderer.toneMappingExposure,
+tntSecrets,proximitySites,chests,revealTntSecret,armTNT,
+groundHeightAt,heightAt,dugColumns,digTerrainColumn,terrainTypeAtDepth,detonate,
+getCampfire:()=>campfireObj&&{pos:[campfireObj.g.position.x,campfireObj.g.position.y,campfireObj.g.position.z],lit:campfireObj.lit,lightIntensity:campfireObj.light.intensity},
+getBridge:()=>bridgeObj&&{pos:[bridgeObj.g.position.x,bridgeObj.g.position.y,bridgeObj.g.position.z]},
+getLanterns:()=>lanternObjs.map(l=>({pos:[l.g.position.x,l.g.position.y,l.g.position.z],intensity:l.light.intensity})),
+getHomeUpgraded:()=>homeUpgraded,debugHits:()=>{camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();_mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);mineRaycaster.set(_mineOrigin,_mineDir);mineRaycaster.far=MINE_RANGE;const cs=[];for(const b of placedBlocks)cs.push(b.mesh);for(const r of diggableRocks)if(!r.mined)cs.push(r.g);return mineRaycaster.intersectObjects(cs,true).map(h=>({dist:h.distance,point:[h.point.x,h.point.y,h.point.z]}));},
+debugRay:()=>{camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();_mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);return{origin:[_mineOrigin.x,_mineOrigin.y,_mineOrigin.z],dir:[_mineDir.x,_mineDir.y,_mineDir.z],far:MINE_RANGE,candidates:placedBlocks.length+diggableRocks.filter(r=>!r.mined).length};}};
+
+</script>
+
+<script>
+window.addEventListener("error",e=>{
+ const box=document.createElement("div");box.style="position:fixed;inset:0;display:grid;place-items:center;background:#17384d;color:white;font:700 18px Arial;text-align:center;padding:30px;z-index:99";
+ box.innerHTML=`<div>Ups! 🌲<br><br>Coś się wywaliło w grze.<br><small>${String(e.message||"Błąd uruchamiania").replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]))}</small></div>`;document.body.appendChild(box);
+});
+</script>
+</body></html>
