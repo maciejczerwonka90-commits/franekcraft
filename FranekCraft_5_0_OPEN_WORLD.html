@@ -217,8 +217,25 @@ const mat={
  moss:new THREE.MeshStandardMaterial({color:0x4f9a37,roughness:1}),
  tnt:new THREE.MeshStandardMaterial({color:0xd6362c,roughness:.9}),
  tntBand:new THREE.MeshStandardMaterial({color:0xf4ede0,roughness:.9}),
- tntLit:new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffcc55,emissiveIntensity:1.8,roughness:.6})
+ tntLit:new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffcc55,emissiveIntensity:1.8,roughness:.6}),
+ /* PASS E: TNT 2.0 — richer voxel kit (body stays `mat.tnt` above, cloned per instance so
+    each placed TNT can blink independently without recoloring every other one in the world) */
+ tntLight:new THREE.MeshStandardMaterial({color:0xe6573f,roughness:.85}),
+ tntCorner:new THREE.MeshStandardMaterial({color:0x3a0f0c,roughness:.95}),
+ tntFuseStick:new THREE.MeshStandardMaterial({color:0x2b2b2b,roughness:.9}),
+ tntFuseTip:new THREE.MeshStandardMaterial({color:0xffcf4d,emissive:0xff8a1a,emissiveIntensity:1.1,roughness:.5})
 };
+/* PASS E: procedural "TNT" label — a tiny canvas texture, not a copy of any real game's art,
+   painted once and reused (NearestFilter keeps it crisp/blocky at this low resolution). */
+const tntLabelCanvas=document.createElement("canvas");tntLabelCanvas.width=64;tntLabelCanvas.height=32;
+(function(){
+ const cx=tntLabelCanvas.getContext("2d");
+ cx.fillStyle="#f4ede0";cx.fillRect(0,0,64,32);
+ cx.fillStyle="#241a16";cx.font="bold 17px monospace";cx.textAlign="center";cx.textBaseline="middle";
+ cx.fillText("TNT",32,17);
+})();
+const tntLabelTex=new THREE.CanvasTexture(tntLabelCanvas);tntLabelTex.magFilter=THREE.NearestFilter;tntLabelTex.minFilter=THREE.NearestFilter;
+mat.tntLabel=new THREE.MeshBasicMaterial({map:tntLabelTex});
 const cubeGeo=new THREE.BoxGeometry(1,1,1);
 /* shared geometry — deliberately blocky: everything looks built from cubes.
    Only "magic" shapes (gems, star, energy rings) keep non-box forms. */
@@ -413,7 +430,7 @@ function makeTree(x,z,variant=0){
  const s=.8+(Math.random()*3|0)*.15;g.scale.setScalar(s);
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
  scene.add(g);
- trees.push({g,x,z,crown,phase:Math.random()*6,sway:.015+Math.random()*.02});
+ trees.push({g,x,z,crown,phase:Math.random()*6,sway:.015+Math.random()*.02,flinchUntil:0});
 }
 [[-14,-12,0],[-7,-10,1],[4,-12,0],[11,-7,2],[17,-14,1],[-18,-2,0],[-12,8,1],[-3,10,0],[7,8,2],[15,4,0],[-20,14,1],[22,12,0],[24,-2,1],[-5,-20,2],[10,-20,0],
  [-24,-4,1],[-22,-18,0],[9,-6,1],[13,-16,2],[20,-6,0],[-9,6,2],[7,10,1],[-16,-9,0],[6,-24,1],[19,17,2],[-8,-13,0],[-25,9,1],[16,-1,2]]
@@ -893,6 +910,7 @@ function revealTntSecret(s,silent){
  toast(s.message||(s.kind==="chest"?"💥 Odsłonięto ukrytą komnatę!":"💥 Odsłonięto sekretny skarb!"));
  burst(s.x+.5,s.z+.5,{y:gy+.7,color:s.color||0xffe066,count:big?40:26,up:.12,strength:big?12:8});
  Sound.secret();
+ npcCommentOnDiscovery();
  if(big){
   /* WOW #2: a real "the world reacted" moment for the two biggest reveals (secret passage /
      hidden chamber) — same camera-shake + screen-flash machinery TNT already uses. */
@@ -926,6 +944,7 @@ function updateExploration(){
    burst(s.x+.5,s.z+.5,{y:gy+(o.dy||1),color:o.color||0xffe066,count:o.count||24,up:.12,strength:o.strength||8});
    Sound[o.sound||"secret"]();
    toast(o.toast||"✨ Coś odkryłeś!");
+   npcCommentOnDiscovery();
    if(o.big){
     /* WOW #3: the great secret gets the same shake+flash treatment as the other big moments */
     camShakeMag=Math.max(camShakeMag,0.32);
@@ -1036,6 +1055,9 @@ const buildSpot=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0x7be0
 buildSpot.scale.set(5,.2,5);buildSpot.position.set(0,3.02,14);scene.add(buildSpot);
 
 const flowerMats=[0xff5a7f,0xffcf3d,0xf7f4ee,0x9b6bff,0xff8a3d].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}));
+/* PASS C: small plants that can lean away as Franek walks past (world reacts to his passage).
+   Only decor clusters are tracked — the InstancedMesh ground tufts stay static for performance. */
+const reactiveDecor=[];
 function addDecor(name,x,z,gy){
  const y=gy!=null?gy:heightAt(Math.round(x),Math.round(z));
  let m;
@@ -1074,6 +1096,7 @@ function addDecor(name,x,z,gy){
   m=new THREE.Group();for(let i=0;i<4;i++){const blade=new THREE.Mesh(cubeGeo,mat.leaf2);blade.scale.set(.09,.35+worldRng()*.25,.09);blade.position.set((worldRng()-.5)*.5,.18,(worldRng()-.5)*.5);m.add(blade)}
  }
  m.position.set(x+.5,y,z+.5);m.rotation.y=(worldRng()*4|0)*Math.PI/2;m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(m);
+ if(name==="flower"||name==="grassPatch"||name==="bush"||name==="mushroom")reactiveDecor.push({m,kind:name,baseRotY:m.rotation.y});
  if(name==="rock"){
   m.traverse(o=>{o.userData.mineGroup=m});
   diggableRocks.push({g:m,x,z,mined:false});
@@ -1386,10 +1409,35 @@ function saveState(showToast=true){
  checkActivities();
  localStorage.setItem("franekcraft3",JSON.stringify(GAME_STATE));if(showToast)toast("💾 Zapisane!")
 }
+/* PASS E: TNT 2.0 — a small voxel KIT (BoxGeometry only, per the "wszystko z klocków" rule),
+   not a copy of any specific game's TNT art. Body + fuse-tip get their OWN cloned material so
+   updateTNT() can blink/glow this one instance without recoloring every other TNT in the world;
+   everything else (caps, corners, cream label band, fuse stick) shares one static material —
+   they never change color, so cloning them would just be extra objects for nothing. */
+function makeTNT(){
+ const g=new THREE.Group();
+ const bodyMat=mat.tnt.clone();
+ const tipMat=mat.tntFuseTip.clone();
+ const body=new THREE.Mesh(cubeGeo,bodyMat);body.scale.set(.94,.94,.94);body.castShadow=true;body.receiveShadow=true;g.add(body);
+ const capTop=new THREE.Mesh(cubeGeo,mat.tntLight);capTop.scale.set(.94,.07,.94);capTop.position.set(0,.47,0);capTop.castShadow=true;g.add(capTop);
+ const capBot=new THREE.Mesh(cubeGeo,mat.tntLight);capBot.scale.set(.94,.07,.94);capBot.position.set(0,-.47,0);g.add(capBot);
+ const bandFront=new THREE.Mesh(cubeGeo,mat.tntLabel);bandFront.scale.set(.7,.3,.02);bandFront.position.set(0,0,.48);g.add(bandFront);
+ const bandBack=new THREE.Mesh(cubeGeo,mat.tntLabel);bandBack.scale.set(.7,.3,.02);bandBack.position.set(0,0,-.48);bandBack.rotation.y=Math.PI;g.add(bandBack);
+ const bandLeft=new THREE.Mesh(cubeGeo,mat.tntLabel);bandLeft.scale.set(.02,.3,.7);bandLeft.position.set(-.48,0,0);bandLeft.rotation.y=Math.PI/2;g.add(bandLeft);
+ const bandRight=new THREE.Mesh(cubeGeo,mat.tntLabel);bandRight.scale.set(.02,.3,.7);bandRight.position.set(.48,0,0);bandRight.rotation.y=-Math.PI/2;g.add(bandRight);
+ const cs=.15;
+ for(const cx of [-1,1])for(const cy of [-1,1])for(const cz of [-1,1]){
+  const c=new THREE.Mesh(cubeGeo,mat.tntCorner);c.scale.setScalar(cs);c.position.set(cx*.445,cy*.445,cz*.445);g.add(c);
+ }
+ const fuse=new THREE.Mesh(cubeGeo,mat.tntFuseStick);fuse.scale.set(.09,.22,.09);fuse.position.set(0,.615,0);fuse.rotation.z=.18;g.add(fuse);
+ const fuseTip=new THREE.Mesh(cubeGeo,tipMat);fuseTip.scale.set(.13,.13,.13);fuseTip.position.set(.04,.75,0);g.add(fuseTip);
+ g.userData.tntParts={bodyMat,tipMat,fuseTip};
+ return g;
+}
 function restorePlacedBlocks(){
  if(!Array.isArray(state.placedBlocks)) return;
  for(const b of state.placedBlocks){
-  const m=new THREE.Mesh(cubeGeo,b.type==="tnt"?mat.tnt.clone():(mat[b.type]||mat.wood));
+  const m=b.type==="tnt"?makeTNT():new THREE.Mesh(cubeGeo,mat[b.type]||mat.wood);
   m.position.set(b.x+.5,b.y+.5,b.z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
   const rec={x:b.x,y:b.y,z:b.z,type:b.type,mesh:m};
   m.userData.placedRef=rec;
@@ -1663,18 +1711,27 @@ function buildCampfireVisual(silent){
  const g=new THREE.Group();g.position.set(x+.5,gy,z+.5);
  const logA=new THREE.Mesh(cubeGeo,mat.bark);logA.scale.set(1.1,.2,.24);logA.position.set(0,.14,0);logA.rotation.y=.5;logA.castShadow=true;g.add(logA);
  const logB=logA.clone();logB.rotation.y=-.5;g.add(logB);
- for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const rk=new THREE.Mesh(cubeGeo,mat.stone2);rk.scale.set(.3,.22,.3);rk.position.set(Math.cos(a)*.75,.08,Math.sin(a)*.75);rk.castShadow=true;g.add(rk)}
+ const rocks=[];
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const rk=new THREE.Mesh(cubeGeo,mat.stone2);rk.scale.set(.3,.22,.3);rk.position.set(Math.cos(a)*.75,.08,Math.sin(a)*.75);rk.castShadow=true;g.add(rk);rocks.push(rk)}
  const flameCore=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe066}));flameCore.scale.set(.3,.46,.3);flameCore.position.set(0,.44,0);g.add(flameCore);
  const flameOuter=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.85}));flameOuter.scale.set(.5,.66,.5);flameOuter.position.set(0,.38,0);g.add(flameOuter);
  const light=new THREE.PointLight(0xff9a4d,0,9);light.position.set(0,.7,0);g.add(light);
  scene.add(g);
- campfireObj={g,flameCore,flameOuter,light,lit:0};
- if(!silent){puff(x+.5,gy+.3,z+.5,0xff8a3d);burst(x+.5,z+.5,{y:gy+.6,color:0xff8a3d,count:24,up:.14,strength:9});}
+ /* PASS D: logs + ring of stones build up piece by piece, THEN the flame catches — not everything
+    appearing in one frame. Silent restores (page reload) skip the whole sequence, appear instantly. */
+ const buildMs=silent?0:rocks.length*45+280;
+ campfireObj={g,flameCore,flameOuter,light,lit:0,litStartAt:silent?0:performance.now()+buildMs};
+ if(!silent){
+  puff(x+.5,gy+.3,z+.5,0xff8a3d);
+  queueConstruction(logA,0,260);queueConstruction(logB,60,260);
+  rocks.forEach((rk,i)=>queueConstruction(rk,120+i*45,220));
+  setTimeout(()=>{ if(campfireObj)celebrateBuild(x+.5,z+.5,gy+.7,0xff8a3d); },buildMs);
+ }
 }
 function updateCampfireFX(){
  if(!campfireObj)return;
  const c=campfireObj;
- if(c.lit<1)c.lit=Math.min(1,c.lit+.035); // short "catching fire" ramp, not instant
+ if(c.lit<1&&performance.now()>=(c.litStartAt||0))c.lit=Math.min(1,c.lit+.035); // short "catching fire" ramp, not instant
  const flick=.75+Math.sin(t*9)*.15+Math.random()*.08;
  c.flameCore.scale.y=.46*flick*c.lit;c.flameOuter.scale.y=.66*(flick*.9+.1)*c.lit;
  c.flameCore.visible=c.flameOuter.visible=c.lit>0.05;
@@ -1692,11 +1749,21 @@ function buildLanternVisual(silent){
  const glow=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xffe6a0}));glow.scale.setScalar(.34);glow.position.set(0,1.5,0);g.add(glow);
  const light=new THREE.PointLight(0xffdd99,0,7);light.position.set(0,1.5,0);g.add(light);
  scene.add(g);
- lanternObjs.push({g,glow,light});
- if(!silent){puff(x+.5,gy+1,z+.5,0xffe6a0);burst(x+.5,z+.5,{y:gy+1.5,color:0xffe6a0,count:16,strength:6});}
+ /* PASS D: post plants first, then the glass/glow head, THEN the light ramps up — "zapalenie",
+    not an instant lit lamp. Silent restore (reload) skips straight to fully built + lit. */
+ const buildMs=silent?0:340;
+ lanternObjs.push({g,glow,light,litStartAt:silent?0:performance.now()+buildMs});
+ if(!silent){
+  puff(x+.5,gy+1,z+.5,0xffe6a0);
+  queueConstruction(post,0,220);queueConstruction(glow,140,220);
+  setTimeout(()=>{ celebrateBuild(x+.5,z+.5,gy+1.5,0xffe6a0); },buildMs);
+ }
 }
 function updateLanternsFX(){
- for(const l of lanternObjs)if(l.light.intensity<4)l.light.intensity=Math.min(4,l.light.intensity+.15);
+ const now=performance.now();
+ for(const l of lanternObjs){
+  if(l.light.intensity<4&&now>=(l.litStartAt||0))l.light.intensity=Math.min(4,l.light.intensity+.15);
+ }
 }
 
 let bridgeObj=null;
@@ -1705,29 +1772,68 @@ function buildBridgeVisual(silent){
  if(bridgeObj)return;
  const [x,z]=BRIDGE_SPOT,gy=heightAt(x,z);
  const g=new THREE.Group();g.position.set(x+.5,gy,z+.5);
- for(let i=0;i<3;i++){const plank=new THREE.Mesh(cubeGeo,mat.wood);plank.scale.set(2.1,.26,1.2);plank.position.set(0,.3,i*1.3-1.3);plank.castShadow=true;plank.receiveShadow=true;g.add(plank)}
- for(const pz of [-2.0,2.0])for(const px of [-.9,.9]){const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.2,1.1,.2);post.position.set(px,.15,pz);post.castShadow=true;g.add(post)}
+ const posts=[];
+ for(const pz of [-2.0,2.0])for(const px of [-.9,.9]){const post=new THREE.Mesh(cubeGeo,mat.bark);post.scale.set(.2,1.1,.2);post.position.set(px,.15,pz);post.castShadow=true;g.add(post);posts.push(post)}
+ const planks=[];
+ for(let i=0;i<3;i++){const plank=new THREE.Mesh(cubeGeo,mat.wood);plank.scale.set(2.1,.26,1.2);plank.position.set(0,.3,i*1.3-1.3);plank.castShadow=true;plank.receiveShadow=true;g.add(plank);planks.push(plank)}
  const rail=new THREE.Mesh(cubeGeo,mat.bark);rail.scale.set(.16,.14,4.2);rail.position.set(-.9,.85,0);g.add(rail);
  const rail2=rail.clone();rail2.position.x=.9;g.add(rail2);
  scene.add(g);
  bridgeObj={g};
- if(!silent){puff(x+.5,gy+.3,z+.5,0xc9a06a);burst(x+.5,z+.5,{y:gy+.6,color:0xc9a06a,count:18,strength:7});}
+ /* PASS D: posts go in first (the frame), then the deck planks, then the rails — a believable
+    build order — before the "most zbudowany!" celebration lands. */
+ if(!silent){
+  puff(x+.5,gy+.3,z+.5,0xc9a06a);
+  posts.forEach((p,i)=>queueConstruction(p,i*50,240));
+  planks.forEach((p,i)=>queueConstruction(p,220+i*70,240));
+  queueConstruction(rail,460,220);queueConstruction(rail2,500,220);
+  setTimeout(()=>{ celebrateBuild(x+.5,z+.5,gy+.9,0xc9a06a); },740);
+ }
 }
 
 let homeUpgraded=false;
+let homeInnerLight=null;
+const chimneySmoke=[]; // PASS D: small rising puffs above the chimney, only exist once the house is upgraded
 function upgradeHomeVisual(silent){
  if(homeUpgraded)return;
  homeUpgraded=true;
  const wallMat=new THREE.MeshStandardMaterial({color:0x9a6a3e,roughness:.9});
  const roofMat2=new THREE.MeshStandardMaterial({color:0x7a3f2c,roughness:.85});
+ const walls=[];
  for(let x=3;x<=5;x++)for(let z=13;z<=15;z++)if(x===5||z===13||z===15){
-  const m=new THREE.Mesh(cubeGeo,wallMat);m.position.set(x+.5,heightAt(x,z)+.5,z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  const m=new THREE.Mesh(cubeGeo,wallMat);m.position.set(x+.5,heightAt(x,z)+.5,z+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);walls.push(m);
  }
  const gy=heightAt(4,14);
  const roof2=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.1,4),roofMat2);
  roof2.position.set(4.5,gy+1.6,14.5);roof2.rotation.y=Math.PI/4;roof2.castShadow=true;scene.add(roof2);
  const chimney=new THREE.Mesh(cubeGeo,mat.stone2);chimney.scale.set(.4,1.3,.4);chimney.position.set(5.6,gy+2.5,14.5);chimney.castShadow=true;scene.add(chimney);
- if(!silent){puff(4,gy+1,14,0xc9a06a);burst(4,14,{y:gy+1.6,color:0xffe6a0,count:20,strength:7});}
+ /* PASS D: a warm light inside the new room + a little chimney smoke — "somebody lives here now" */
+ const innerLight=new THREE.PointLight(0xffcf8a,0,5);innerLight.position.set(4,gy+1.1,14);scene.add(innerLight);
+ for(let i=0;i<4;i++){
+  const s=new THREE.Mesh(cubeGeo,new THREE.MeshBasicMaterial({color:0xcfd6d6,transparent:true,opacity:.32}));
+  s.scale.setScalar(.22+i*.04);s.position.set(5.6,gy+3.1+i*.35,14.5);
+  s.userData={base:gy+3.1,ph:i*1.6,sp:.006+i*.001};scene.add(s);chimneySmoke.push(s);
+ }
+ homeInnerLight=innerLight;
+ /* PASS D: walls rise first, then roof, then chimney — then the fire inside catches and celebrates */
+ if(!silent){
+  puff(4,gy+1,14,0xc9a06a);
+  walls.forEach((w,i)=>queueConstruction(w,i*40,240));
+  queueConstruction(roof2,walls.length*40+60,300);
+  queueConstruction(chimney,walls.length*40+220,240);
+  const readyMs=walls.length*40+420;
+  innerLight.userData.litStartAt=performance.now()+readyMs;
+  setTimeout(()=>{ celebrateBuild(4,14,gy+1.6,0xffe6a0); },readyMs);
+ }else{ innerLight.userData.litStartAt=0; }
+}
+function updateHomeFX(){
+ if(homeInnerLight&&homeInnerLight.intensity<2.6&&performance.now()>=(homeInnerLight.userData.litStartAt||0)){
+  homeInnerLight.intensity=Math.min(2.6,homeInnerLight.intensity+.09);
+ }
+ for(const s of chimneySmoke){
+  s.position.y+=s.userData.sp;s.material.opacity=Math.max(0,.32-((s.position.y-s.userData.base)/1.6)*.32);
+  if(s.position.y>s.userData.base+1.6)s.position.y=s.userData.base;
+ }
 }
 
 function finishCrafting(message){puff(hero.position.x,hero.position.y+.4,hero.position.z);Sound.success();saveState();toast(message);renderInventory();updateHUD();checkMain()}
@@ -1774,6 +1880,23 @@ function nearestAnimal(){
 function advanceDialog(){
  if(fcLine>=fcLines.length-1){fcDialog.style.display="none";return}
  fcLine++;document.getElementById("fcText").textContent=fcLines[fcLine];Sound.dialog();
+}
+/* PASS C: after Franek finds something important, the nearest NPC notices — reuses the existing
+   toast + Sound.dialog, just a short delayed line, not a new dialogue/HUD system. */
+const npcDiscoveryLines={
+ "golden-friend":"✨ Złoty Przyjaciel: Widziałeś to, Franku?!",
+ "cave-guardian":"✨ Strażniczka Jaskini: Czuję, że coś się obudziło...",
+ "forest-helper":"✨ Mały Pomocnik: Ooo! Znalazłeś to!"
+};
+function npcCommentOnDiscovery(){
+ let best=null,bd=1e9,bid=null;
+ for(const [id,data] of Object.entries(npcData)){
+  const d=Math.hypot(hero.position.x-data.object.position.x,hero.position.z-data.object.position.z);
+  if(d<bd){bd=d;best=data.object;bid=id}
+ }
+ if(!best)return;
+ best.userData.fcReactUntil=performance.now()+1600;
+ setTimeout(()=>{ if(!started)return; toast(npcDiscoveryLines[bid]||"✨ Ktoś zauważył Twoje odkrycie!"); Sound.dialog(); },900);
 }
 function reactToAnimal(animal){
  animal.reactUntil=performance.now()+900;
@@ -1903,6 +2026,13 @@ function supportHeightAt(x,z){
  for(const b of placedBlocks){
   if(b.x===bx && b.z===bz) top=Math.max(top,b.y+1);
  }
+ /* PASS D: the bridge deck sits above the lake-basin terrain it spans — without this, Franek's feet
+    stayed on the (lower, underwater) ground height and he'd wade under the bridge instead of
+    crossing on top of it. Continuous check (not grid-based) since the deck isn't block-aligned. */
+ if(bridgeObj){
+  const [brx,brz]=BRIDGE_SPOT, cx=brx+.5, cz=brz+.5;
+  if(Math.abs(x-cx)<1.05&&Math.abs(z-cz)<1.95) top=Math.max(top,heightAt(brx,brz)+.43);
+ }
  return top;
 }
 function placeBlock(){
@@ -1917,15 +2047,17 @@ function placeBlock(){
  const by=Math.round(supportHeightAt(bx+.5,bz+.5));
  const occupied=placedBlocks.some(b=>b.x===bx&&b.y===by&&b.z===bz);
  if(occupied)return toast("🧱 Tu już stoi klocek.");
- const m=new THREE.Mesh(cubeGeo,type==="tnt"?mat.tnt.clone():mat[type]);
- m.position.set(bx+.5,by+.5,bz+.5);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+ const m=type==="tnt"?makeTNT():new THREE.Mesh(cubeGeo,mat[type]);
+ m.position.set(bx+.5,by+.5,bz+.5);m.scale.setScalar(.4);m.castShadow=true;m.receiveShadow=true;scene.add(m);
  const rec={x:bx,y:by,z:bz,type,mesh:m};
  m.userData.placedRef=rec;
  placedBlocks.push(rec);
+ placePops.push({m,born:performance.now()}); // PASS C: pop into place instead of just appearing
  if(type==="wood")state.wood--;
  if(type==="tnt")state.tnt--;
  state.builtBlock=true;
  puff(bx+.5,by,bz+.5);Sound.build();
+ pulseLight(bx+.5,by+1,bz+.5,type==="tnt"?0xff5533:type==="glass"?0xbdeeff:0xffe6a0,5); // PASS C: brief construction light
  saveState();toast(type==="tnt"?"💣 TNT postawione — E, by podłożyć.":"🧱 Postawiłeś klocek! Możesz na niego wskoczyć.");updateHUD();
 }
 /* main is derived from guidanceStage(); just refresh the HUD (which recomputes + celebrates) */
@@ -2057,9 +2189,11 @@ function nearestTNT(){
 }
 function armTNT(rec){
  if(rec.armed)return;
- rec.armed=true;rec.fuse=2500;rec.tickAt=0;
- toast("💣 TNT — PODŁÓŻ! Uciekaj! 💨");
+ rec.armed=true;rec.fuse=2500;rec.fuseTotal=2500;rec.tickAt=0;
+ toast("💣 TNT — UCIEKAJ! 💨");
 }
+/* PASS E: debris now matches what actually got destroyed instead of one generic grey puff. */
+const TNT_DEBRIS_COLOR={wood:0x8a5a34,stone:0x8f8f8f,dirt:0x9c7a52,sand:0xdccb8a,grass:0x6fae52,glass:0xbfe6f2,tnt:0xd6362c};
 function detonate(rec){
  const idx=placedBlocks.indexOf(rec);
  if(idx<0)return; // already gone (e.g. chained by an earlier blast this same frame)
@@ -2067,22 +2201,39 @@ function detonate(rec){
  scene.remove(rec.mesh);
  const ex=rec.x+.5, ez=rec.z+.5, ey=rec.y+.5;
  Sound.boom();
- camShakeMag=0.55;
- burst(ex,ez,{y:ey+.3,color:0xff8a3d,count:46,up:.16,r:1.6,strength:16});
- burst(ex,ez,{y:ey+.5,color:0xffe6a0,count:20,up:.22,r:.8,strength:10,noLight:true});
+ camShakeMag=0.62;
+ setTimeout(()=>{camShakeMag=Math.max(camShakeMag,0.16);},420); // PASS E: a second, smaller jolt as debris lands
+ /* PASS E: staged like a real Minecraft-style blast — flash+core burst now, a second brighter
+    pulse a beat later (100-250ms), then trailing smoke that lingers 600-1200ms and fades. */
+ burst(ex,ez,{y:ey+.3,color:0xff8a3d,count:56,up:.19,r:1.7,strength:19});
+ burst(ex,ez,{y:ey+.55,color:0xffe6a0,count:26,up:.27,r:.9,strength:11,noLight:true});
+ burst(ex,ez,{y:ey+.15,color:0x8a7a63,count:14,up:.05,spread:.08,r:1.3,strength:0,noLight:true,life:26}); // generic chunk debris, even over bare grass
+ setTimeout(()=>{ if(scene)burst(ex,ez,{y:ey+.6,color:0xfff3c2,count:16,up:.2,r:.5,strength:9,noLight:true,life:18}); },110);
+ for(let i=0;i<5;i++)setTimeout(()=>{
+  burst(ex+(Math.random()-.5)*1.2,ez+(Math.random()-.5)*1.2,{y:ey+.4+Math.random()*.6,color:0x9b9b93,count:4,up:.01,spread:.01,r:.3,life:58,lifeVar:20,gravity:.0009,noLight:true,opacity:.3});
+ },600+i*130);
+ /* PASS C: the world around the blast reacts — nearby trees flinch, nearby animals scatter */
+ for(const tr of trees)if(tr.g.parent&&Math.hypot(tr.x-ex,tr.z-ez)<TNT_RADIUS+2.5)tr.flinchUntil=performance.now()+700;
+ for(const a of [...animals,...fcAnimals])if(Math.hypot(a.o.position.x-ex,a.o.position.z-ez)<TNT_RADIUS+3){a.fleeUntil=performance.now()+1500;a.state="idle";a.timer=0;}
  const fl=document.createElement("div");
- fl.style="position:fixed;inset:0;background:radial-gradient(circle,#fff6d6ee,#ffae5c66 45%,transparent 75%);z-index:45;pointer-events:none;transition:opacity .45s";
- document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),650);
+ fl.style="position:fixed;inset:0;background:radial-gradient(circle,#fffceeee,#ffae5c77 42%,transparent 78%);z-index:45;pointer-events:none;transition:opacity .5s";
+ document.body.appendChild(fl);requestAnimationFrame(()=>fl.style.opacity="0");setTimeout(()=>fl.remove(),700);
  /* destroy nearby placed blocks + natural rocks, with a sane cap so it never rains items */
  let destroyed=0;const CAP=14;
  const blockTargets=placedBlocks.filter(b=>b!==rec&&!inTntSafeZone(b.x+.5,b.z+.5)&&Math.hypot(b.x+.5-ex,b.z+.5-ez)<=TNT_RADIUS);
  for(const b of blockTargets){
   if(destroyed>=CAP)break;
-  if(b.type==="tnt"){detonate(b);destroyed++;continue;} // chain reaction
+  if(b.type==="tnt"){
+   /* PASS E: visible chain reaction — it catches fire and blows up a beat later on its own,
+      instead of detonating in the exact same frame with no visible "spreading fire" cue. */
+   if(!b.armed){b.armed=true;b.fuse=180+Math.random()*120;b.fuseTotal=b.fuse;b.tickAt=0;burst(b.x+.5,b.z+.5,{y:b.y+1,color:0xffe27a,count:14,up:.1,strength:9});}
+   continue;
+  }
   const bi=placedBlocks.indexOf(b);
   if(bi<0)continue; // could have been chain-detonated already
   placedBlocks.splice(bi,1);scene.remove(b.mesh);
   dropMaterial(b.type,b.x+.5,b.y+.5,b.z+.5);
+  burst(b.x+.5,b.z+.5,{y:b.y+.6,color:TNT_DEBRIS_COLOR[b.type]||0x8f8f8f,count:8,up:.09,r:.6,strength:0,noLight:true});
   destroyed++;
  }
  const rockTargets=diggableRocks.filter(r=>!r.mined&&!inTntSafeZone(r.x,r.z)&&Math.hypot(r.x-ex,r.z-ez)<=TNT_RADIUS);
@@ -2091,12 +2242,14 @@ function detonate(rec){
   r.mined=true;r.g.visible=false;
   if(r.siteRef){revealTntSecret(r.siteRef,false);}
   else{dropMaterial("stone",r.x+.5,heightAt(Math.round(r.x),Math.round(r.z))+.4,r.z+.5);}
+  burst(r.x,r.z,{y:heightAt(Math.round(r.x),Math.round(r.z))+.5,color:TNT_DEBRIS_COLOR.stone,count:8,up:.09,r:.6,strength:0,noLight:true});
   destroyed++;
  }
  const treeTargets=trees.filter(tr=>tr.g.parent&&Math.hypot(tr.x-ex,tr.z-ez)<=TNT_RADIUS&&!inTntSafeZone(tr.x,tr.z));
  for(const tr of treeTargets){
   if(destroyed>=CAP)break;
   scene.remove(tr.g);state.wood++;destroyed++;
+  burst(tr.x+.5,tr.z+.5,{y:heightAt(tr.x,tr.z)+1,color:TNT_DEBRIS_COLOR.wood,count:10,up:.1,r:.7,strength:0,noLight:true});
  }
  /* crater the natural terrain too — one layer per tile in range, same shared dig function + cap */
  const cx0=Math.round(ex),cz0=Math.round(ez),rad=Math.ceil(TNT_RADIUS);
@@ -2104,30 +2257,82 @@ function detonate(rec){
   if(Math.hypot(tx+.5-ex,tz+.5-ez)>TNT_RADIUS)continue;
   if(inTntSafeZone(tx+.5,tz+.5))continue;
   const dropped=digTerrainColumn(tx,tz);
-  if(dropped){dropMaterial(dropped,tx+.5,groundHeightAt(tx,tz)+1,tz+.5);destroyed++;}
+  if(dropped){
+   dropMaterial(dropped,tx+.5,groundHeightAt(tx,tz)+1,tz+.5);
+   burst(tx+.5,tz+.5,{y:groundHeightAt(tx,tz)+.6,color:TNT_DEBRIS_COLOR[dropped]||0x9c7a52,count:6,up:.07,r:.5,strength:0,noLight:true});
+   destroyed++;
+  }
  }
  saveState();updateHUD();checkMain();
 }
 function updateTNT(frameScale){
  for(const rec of placedBlocks){
   if(rec.type!=="tnt")continue;
+  const parts=rec.mesh.userData.tntParts;
   if(!rec.armed){
-   if(rec.mesh.material!==mat.tnt)rec.mesh.material.color.copy(mat.tnt.color); // stays plain red until armed
+   if(parts&&parts.bodyMat.color.getHex()!==mat.tnt.color.getHex())parts.bodyMat.color.copy(mat.tnt.color); // stays plain red until armed
    continue;
   }
   rec.fuse-=frameScale*16.6667;
   const now=performance.now();
-  const blinkOn=Math.floor(now/140)%2===0;
-  rec.mesh.material.color.set(blinkOn?0xffffff:0xd6362c);
-  rec.mesh.material.emissive=rec.mesh.material.emissive||new THREE.Color(0);
-  rec.mesh.material.emissive.set(blinkOn?0xffcc55:0x000000);
-  if(now-(rec.tickAt||0)>180){rec.tickAt=now;Sound.tick();}
+  const frac=Math.max(0,rec.fuse/(rec.fuseTotal||2500)); // 1 = just armed, 0 = about to blow
+  if(parts){
+   const blinkPeriod=60+frac*110; // PASS E: blink speeds up from ~170ms to ~60ms as the fuse burns down
+   const blinkOn=Math.floor(now/blinkPeriod)%2===0;
+   parts.bodyMat.color.set(blinkOn?0xffffff:0xd6362c);
+   parts.bodyMat.emissive=parts.bodyMat.emissive||new THREE.Color(0);
+   parts.bodyMat.emissive.set(blinkOn?0xffcc55:0x000000);
+   rec.mesh.scale.setScalar(1+Math.sin(now*.02)*.035*(1.4-frac)); // gentle pulse, stronger near the end
+   parts.tipMat.emissiveIntensity=1+.9*(1-frac)+Math.sin(now*.05)*.3;
+  }
+  const tickInterval=60+frac*140; // PASS E: ticks speed up from ~200ms to ~60ms
+  if(now-(rec.tickAt||0)>tickInterval){
+   rec.tickAt=now;Sound.tick();
+   if(parts){
+    const tip=rec.mesh.localToWorld(parts.fuseTip.position.clone());
+    burst(tip.x,tip.z,{y:tip.y,color:0xffd873,count:3,up:.03,spread:.03,r:.05,life:10,strength:2}); // spark
+    if(Math.random()<.6)burst(tip.x,tip.z,{y:tip.y+.05,color:0xcfcfcf,count:1,up:.012,spread:.006,r:.03,life:34,noLight:true,opacity:.35,gravity:.0006}); // wisp of smoke
+   }
+  }
   if(rec.fuse<=0)detonate(rec);
  }
 }
 
 /* ---------- PARTICLE FX + reactive light ---------- */
 const fx=[];
+const placePops=[]; // PASS C: freshly-placed blocks pop from small->full size instead of just appearing
+function updatePlacePops(){
+ for(let i=placePops.length-1;i>=0;i--){
+  const p=placePops[i],age=performance.now()-p.born,k=Math.min(1,age/260);
+  p.m.scale.setScalar(.4+(1-Math.pow(1-k,3))*.6);
+  if(k>=1)placePops.splice(i,1);
+ }
+}
+/* PASS D: staged construction — pieces of a crafted object (campfire, lantern, bridge, house
+   addition) pop in one after another instead of all appearing at once. Reused by every builder
+   below; silent restores on load skip this entirely (queueConstruction just isn't called). */
+const craftPops=[];
+function queueConstruction(mesh,delayMs,durMs){
+ const target=mesh.scale.clone();
+ mesh.scale.setScalar(.001);
+ craftPops.push({m:mesh,target,born:performance.now()+delayMs,dur:durMs||280});
+}
+function updateCraftPops(){
+ const now=performance.now();
+ for(let i=craftPops.length-1;i>=0;i--){
+  const p=craftPops[i];
+  if(now<p.born)continue;
+  const age=now-p.born,k=Math.min(1,age/p.dur),e=1-Math.pow(1-k,3);
+  if(k>=1){p.m.scale.copy(p.target);craftPops.splice(i,1);continue}
+  p.m.scale.set(Math.max(.001,p.target.x*e),Math.max(.001,p.target.y*e),Math.max(.001,p.target.z*e));
+ }
+}
+/* PASS D: a small, shared "the world just reacted" celebration for a finished build — subtler
+   than TNT/secret finales, reuses the exact same primitives (burst/camShakeMag/pulseLight). */
+function celebrateBuild(x,z,y,color){
+ burst(x,z,{y,color,count:22,up:.13,strength:9});
+ camShakeMag=Math.max(camShakeMag,0.14);
+}
 const fxLight=new THREE.PointLight(0xffffff,0,15);fxLight.visible=false;scene.add(fxLight);
 let fxLightLife=0;
 function pulseLight(x,y,z,color,strength=6){
@@ -2142,7 +2347,8 @@ function burst(x,z,opts){
   const m=new THREE.Mesh(fxGeo,new THREE.MeshBasicMaterial({color:col}));
   m.position.set(x+(Math.random()-.5)*(opts.r||1),y0+Math.random()*1.4,z+(Math.random()-.5)*(opts.r||1));
   const s=.6+Math.random()*1.1;m.scale.setScalar(s);
-  m.userData={v:new THREE.Vector3((Math.random()-.5)*spread,up*(.5+Math.random()),(Math.random()-.5)*spread),life:34+Math.random()*22,spin:(Math.random()-.5)*.3};
+  m.userData={v:new THREE.Vector3((Math.random()-.5)*spread,up*(.5+Math.random()),(Math.random()-.5)*spread),life:opts.life!=null?opts.life+Math.random()*(opts.lifeVar!=null?opts.lifeVar:10):34+Math.random()*22,spin:(Math.random()-.5)*.3,grav:opts.gravity!=null?opts.gravity:-.0022};
+  if(opts.opacity!=null){m.material.transparent=true;m.material.opacity=opts.opacity;}
   scene.add(m);fx.push(m);
  }
  if(!opts.noLight)pulseLight(x,y0+.6,z,col,opts.strength||6);
@@ -2159,7 +2365,7 @@ function puff(x,y,z,color){ // dust for building
 function updateFX(){
  for(let i=fx.length-1;i>=0;i--){
   const q=fx[i];const u=q.userData;
-  q.position.add(u.v);u.v.y-=.0022;u.life--;
+  q.position.add(u.v);u.v.y+=(u.grav!=null?u.grav:-.0022);u.life--;
   q.rotation.x+=u.spin;q.rotation.y+=u.spin*.7;
   if(u.life<12){const k=u.life/12;q.scale.setScalar(q.scale.x*.92);if(q.material.opacity!=null)q.material.opacity=k}
   if(u.life<=0){scene.remove(q);if(q.material.dispose)q.material.dispose();fx.splice(i,1)}
@@ -2202,7 +2408,8 @@ const Sound=(()=>{
   secret(){ if(!ready())return;const n=ctx.currentTime;[1250,1560,1900,2400].forEach((f,i)=>tone(f,n+i*.05,.3,"sine",.09)); },
   heart(){ if(!ready())return;const n=ctx.currentTime;[261,329,392,523,659].forEach((f,i)=>tone(f,n+i*.12,1.6,"sine",.13));tone(130,n,1.8,"sine",.12);tone(90,n+.2,1.6,"sine",.09); },
   tick(){ if(!ready())return;const n=ctx.currentTime;tone(1400,n,.05,"square",.1); },
-  boom(){ if(!ready())return;const n=ctx.currentTime;noise(n,.5,.32);tone(70,n,.55,"sine",.28,32);tone(140,n,.3,"square",.12,50); }
+  boom(){ if(!ready())return;const n=ctx.currentTime;noise(n,.5,.32);tone(70,n,.55,"sine",.28,32);tone(140,n,.3,"square",.12,50); },
+  water(){ if(!ready())return;const n=ctx.currentTime;tone(520,n,.22,"sine",.07,280);tone(760,n+.05,.16,"sine",.05,420);noise(n,.28,.045); }
  };
  return api;
 })();
@@ -2317,9 +2524,28 @@ function updateAnimals(){
 }
 function updateAnimalAI(animal){
  const delta=.0167;
+ const now0=performance.now();
+ const heroDx=hero.position.x-animal.o.position.x, heroDz=hero.position.z-animal.o.position.z;
+ const heroDist=Math.hypot(heroDx,heroDz);
+ /* PASS C: step aside if Franek crowds right up to it (tighter than the 3.2 pet range, so
+    petting still works) — skip while it's mid pet-reaction so the "hop" isn't interrupted. */
+ if(animal.state!=="flee"&&animal.reactUntil<=now0&&(heroDist<1.35||animal.fleeUntil>now0)){
+  animal.state="flee";animal.timer=.55+Math.random()*.35;
+  const awayAngle=Math.atan2(-heroDz,-heroDx);
+  animal.vx=Math.cos(awayAngle)*.026;animal.vz=Math.sin(awayAngle)*.026;
+ }
  animal.timer-=delta;
+ if(animal.state==="flee"){
+  animal.o.position.x+=animal.vx;animal.o.position.z+=animal.vz;
+  if(animal.timer<=0&&heroDist>2.4){animal.state="idle";animal.timer=.8+Math.random()*1.6;animal.vx=0;animal.vz=0;animal.fleeUntil=0}
+ }
  if(animal.state==="idle"&&animal.timer<=0){
-  const angle=Math.random()*Math.PI*2;animal.vx=Math.cos(angle)*.012;animal.vz=Math.sin(angle)*.012;animal.state="wander";animal.timer=1.4+Math.random()*2.2;
+  /* PASS C: sometimes curious animals take a step toward Franek instead of wandering randomly */
+  if(heroDist>2.6&&heroDist<6.5&&Math.random()<.25){
+   const angle=Math.atan2(heroDz,heroDx);animal.vx=Math.cos(angle)*.009;animal.vz=Math.sin(angle)*.009;animal.state="wander";animal.timer=.7+Math.random()*.6;
+  }else{
+   const angle=Math.random()*Math.PI*2;animal.vx=Math.cos(angle)*.012;animal.vz=Math.sin(angle)*.012;animal.state="wander";animal.timer=1.4+Math.random()*2.2;
+  }
  }
  if(animal.state==="wander"){
   const nextX=animal.o.position.x+animal.vx,nextZ=animal.o.position.z+animal.vz;
@@ -2332,9 +2558,15 @@ function updateAnimalAI(animal){
  if(animal.state==="pause"&&animal.timer<=0){animal.state="idle";animal.timer=1.5+Math.random()*2}
  animal.o.position.x=Math.max(-27,Math.min(27,animal.o.position.x));animal.o.position.z=Math.max(-27,Math.min(27,animal.o.position.z));
  const groundY=heightAt(Math.round(animal.o.position.x),Math.round(animal.o.position.z));
- if(animal.vx||animal.vz)animal.o.rotation.y=Math.atan2(animal.vx,animal.vz);
+ if(animal.vx||animal.vz){animal.o.rotation.y=Math.atan2(animal.vx,animal.vz);}
+ else if(animal.state==="idle"&&heroDist<5.5){
+  /* PASS C: idle + Franek nearby -> slowly turn to look at him, readable without new geometry */
+  const lookAngle=Math.atan2(heroDx,heroDz);
+  let diff=lookAngle-animal.o.rotation.y;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
+  animal.o.rotation.y+=diff*.05;
+ }
  const now=performance.now(),ph=animal.homeX*1.7+animal.homeZ;
- const walking=animal.state==="wander";
+ const walking=animal.state==="wander"||animal.state==="flee";
  const react=animal.reactUntil>now;
  // hop on reaction
  animal.hop=(animal.hop||0)*0.86;
@@ -2395,6 +2627,7 @@ for(let _i=0;_i<Math.min(state.lanterns||0,lanternSlots.length);_i++)buildLanter
 if(state.house)upgradeHomeVisual(true);
 if(campfireObj)campfireObj.lit=1; // restored fire starts already lit, no re-ramp
 for(const _l of lanternObjs)_l.light.intensity=4; // restored lanterns start fully lit
+if(homeInnerLight)homeInnerLight.intensity=2.6; // restored house starts already lit inside
 restorePlacedBlocks();
 
 /* ---------- GAME LOOP ---------- */
@@ -2403,17 +2636,29 @@ function animate(){
  requestAnimationFrame(animate);const now=performance.now();const frameScale=Math.min(30,(now-previousFrameTime)/16.6667);previousFrameTime=now;t+=.01;
  if(started){
   updateIntro(now);
-  updateHero(frameScale);updateAnimals();updateFCAnimals();updateGuide();updateFX();updateFCPreview();updateFCCave();updateMining(frameScale);updateTNT(frameScale);updateCampfireFX();updateLanternsFX();updateExploration();
+  updateHero(frameScale);updateAnimals();updateFCAnimals();updateGuide();updateFX();updatePlacePops();updateCraftPops();updateFCPreview();updateFCCave();updateMining(frameScale);updateTNT(frameScale);updateCampfireFX();updateLanternsFX();updateHomeFX();updateExploration();
   const prompt=interactionPrompt();
   const hint=document.getElementById("hint");
   hint.textContent=prompt||"WASD / strzałki • Spacja skok • klik / E akcja • 1–7 wybór klocka • B budowanie";
   hint.classList.toggle("show",Boolean(prompt));
   for(let i=0;i<npcFrames.length;i++){
-   const o=npcFrames[i];o.position.y=(o.userData.fcBaseY||o.position.y)+Math.sin(t*2+i)*.035;
-   const ud=o.userData;
-   if(ud.leftArm&&ud.leftArm.visible)ud.leftArm.rotation.x=Math.sin(t*1.6+i)*.12;
-   if(ud.rightArm&&ud.rightArm.visible)ud.rightArm.rotation.x=-Math.sin(t*1.6+i)*.12;
-   if(ud.head)ud.head.rotation.y=Math.sin(t*.7+i*2)*.28;
+   const o=npcFrames[i];const ud=o.userData;
+   const reacting=ud.fcReactUntil&&ud.fcReactUntil>now; // PASS C: brief excited bounce after a discovery
+   const bobAmp=reacting?.09:.035,bobSpeed=reacting?5:2;
+   o.position.y=(ud.fcBaseY||o.position.y)+Math.sin(t*bobSpeed+i)*bobAmp;
+   if(ud.leftArm&&ud.leftArm.visible)ud.leftArm.rotation.x=Math.sin(t*(reacting?4.5:1.6)+i)*(reacting?.3:.12);
+   if(ud.rightArm&&ud.rightArm.visible)ud.rightArm.rotation.x=-Math.sin(t*(reacting?4.5:1.6)+i)*(reacting?.3:.12);
+   if(ud.head){
+    const dHero=Math.hypot(hero.position.x-o.position.x,hero.position.z-o.position.z);
+    if(reacting||dHero<6){ // PASS C: turn to look at Franek instead of a fixed idle sweep
+     const toHero=Math.atan2(hero.position.x-o.position.x,hero.position.z-o.position.z)-o.rotation.y;
+     const wrapped=Math.atan2(Math.sin(toHero),Math.cos(toHero));
+     const target=Math.max(-.6,Math.min(.6,wrapped));
+     ud.head.rotation.y+=(target-ud.head.rotation.y)*.08;
+    }else{
+     ud.head.rotation.y=Math.sin(t*.7+i*2)*.28;
+    }
+   }
   }
   for(const c of collectibles)if(!c.got){c.mesh.position.y=heightAt(c.x,c.z)+.8+Math.sin(t*2.5+c.x)*.1;c.mesh.rotation.y+=.03}
   for(const b of fcBerries)if(b.m.parent)b.m.position.y=heightAt(b.x,b.z)+.48+Math.sin(t*2+b.x)*.09;
@@ -2444,23 +2689,59 @@ function animate(){
 }
 /* ---------- LIVING WORLD VISUALS (one place, called from animate) ---------- */
 const _wv=new THREE.Vector3();
+let wasNearWater=false; // PASS C: fire Sound.water() only on the crossing, not every frame
+let nextAmbientSparkle=performance.now()+4000+Math.random()*3000; // PASS C: rare sparkle near water/flowers
 function worldFX(){
  // water surface waves
  if(!fcInCave){
   const pos=waterGeo.attributes.position.array;
   for(let i=0;i<pos.length;i+=3){
    const bx=waterBase[i], bz=waterBase[i+2];
-   pos[i+1]=waterBase[i+1]+Math.sin(bx*.6+t*3)*.09+Math.cos(bz*.5-t*2.3)*.07;
+   pos[i+1]=waterBase[i+1]+Math.sin(bx*.6+t*3)*.09+Math.cos(bz*.5-t*2.3)*.07+Math.sin(bx*1.8+bz*1.3+t*5)*.02;
   }
   waterGeo.attributes.position.needsUpdate=true;
+  // PASS C: a readable splash cue the first time Franek walks up to the water, not a looping sound
+  const nearWaterNow=Math.hypot(hero.position.x+15,hero.position.z-6)<11;
+  if(nearWaterNow&&!wasNearWater)Sound.water();
+  wasNearWater=nearWaterNow;
+  // PASS C: rare, tiny sparkle over the lake or a random flower — "oh, something's glowing there"
+  const nowMs=performance.now();
+  if(nowMs>nextAmbientSparkle){
+   nextAmbientSparkle=nowMs+5000+Math.random()*5000;
+   if(Math.random()<.5){
+    const wx=-15+(Math.random()-.5)*16, wz=6+(Math.random()-.5)*11;
+    burst(wx,wz,{y:2.65,color:0xbdeeff,count:5,up:.03,spread:.02,r:.6,strength:3,noLight:true});
+   }else{
+    const flowers=reactiveDecor.filter(d=>d.kind==="flower"&&d.m.parent);
+    if(flowers.length){
+     const fp=flowers[(Math.random()*flowers.length)|0].m.position;
+     burst(fp.x,fp.z,{y:fp.y+.6,color:0xfff1b8,count:4,up:.02,spread:.015,r:.25,strength:2,noLight:true});
+    }
+   }
+  }
+  // PASS C: small plants lean away as Franek walks through them, then spring back
+  for(const d of reactiveDecor){
+   const dx=hero.position.x-d.m.position.x, dz=hero.position.z-d.m.position.z;
+   const near=Math.hypot(dx,dz)<1.7?1:0;
+   if(near){
+    const away=Math.atan2(dz,dx);
+    d.m.rotation.x+=(Math.sin(away)*.35-d.m.rotation.x)*.3;
+    d.m.rotation.z+=(Math.cos(away)*.35-d.m.rotation.z)*.3;
+   }else{
+    d.m.rotation.x*=.85;d.m.rotation.z*=.85;
+   }
+  }
   for(const fb of shoreFoam.children){fb.position.y=Math.sin(t*3+fb.userData.ph)*.12;fb.material.opacity=.7+Math.sin(t*2+fb.userData.ph)*.25;}
   // waterfall
   for(const s of wfSheets){s.material.opacity=(.45+Math.sin(t*9+s.position.z*3)*.14);}
   for(const dp of wfDrops){dp.position.y-=.16+Math.random()*.06;if(dp.position.y<1.6){dp.position.y=4.4+Math.random()*.6;dp.position.x=wfX+(Math.random()-.5)*1.5}}
   for(const m of wfMist){m.position.y+=m.userData.sp;m.material.opacity=.2+Math.sin(t*2+m.userData.ph)*.12;if(m.position.y>m.userData.base+1.4)m.position.y=m.userData.base;}
   splash.material.opacity=.7+Math.sin(t*6)*.2;
-  // trees sway
-  for(const tr of trees){if(tr.g.parent&&tr.crown)tr.crown.rotation.z=Math.sin(t*1.4+tr.phase)*tr.sway;}
+  // trees sway (PASS C: a nearby TNT blast makes them flinch harder for a moment)
+  for(const tr of trees){if(tr.g.parent&&tr.crown){
+   const flinching=tr.flinchUntil>nowMs;
+   tr.crown.rotation.z=Math.sin(t*(flinching?9:1.4)+tr.phase)*tr.sway*(flinching?2.4:1);
+  }}
   // entrance torches flicker
   for(const et of entTorches){const f=.8+Math.sin(t*18+et.ph)*.2+Math.random()*.15;et.flame.scale.set(.28*f,.55*f,.28*f);et.fl.intensity=5.5*f;}
   // crystal shrine
@@ -2777,7 +3058,12 @@ groundHeightAt,heightAt,dugColumns,digTerrainColumn,terrainTypeAtDepth,detonate,
 getCampfire:()=>campfireObj&&{pos:[campfireObj.g.position.x,campfireObj.g.position.y,campfireObj.g.position.z],lit:campfireObj.lit,lightIntensity:campfireObj.light.intensity},
 getBridge:()=>bridgeObj&&{pos:[bridgeObj.g.position.x,bridgeObj.g.position.y,bridgeObj.g.position.z]},
 getLanterns:()=>lanternObjs.map(l=>({pos:[l.g.position.x,l.g.position.y,l.g.position.z],intensity:l.light.intensity})),
-getHomeUpgraded:()=>homeUpgraded,debugHits:()=>{camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();_mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);mineRaycaster.set(_mineOrigin,_mineDir);mineRaycaster.far=MINE_RANGE;const cs=[];for(const b of placedBlocks)cs.push(b.mesh);for(const r of diggableRocks)if(!r.mined)cs.push(r.g);return mineRaycaster.intersectObjects(cs,true).map(h=>({dist:h.distance,point:[h.point.x,h.point.y,h.point.z]}));},
+getHomeUpgraded:()=>homeUpgraded,
+animals,fcAnimals,trees,npcFrames,npcData,reactiveDecor,Sound,npcCommentOnDiscovery, // PASS C QA hooks
+getCampfireObj:()=>campfireObj,getLanternObjs:()=>lanternObjs,getBridgeObj:()=>bridgeObj,
+getHomeInnerLight:()=>homeInnerLight,getHomeUpgradedFlag:()=>homeUpgraded,craftPops,renderInventory, // PASS D QA hooks
+nearestTNT,TNT_RADIUS,TNT_SAFE_ZONES,inTntSafeZone,makeTNT, // PASS E QA hooks
+debugHits:()=>{camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();_mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);mineRaycaster.set(_mineOrigin,_mineDir);mineRaycaster.far=MINE_RANGE;const cs=[];for(const b of placedBlocks)cs.push(b.mesh);for(const r of diggableRocks)if(!r.mined)cs.push(r.g);return mineRaycaster.intersectObjects(cs,true).map(h=>({dist:h.distance,point:[h.point.x,h.point.y,h.point.z]}));},
 debugRay:()=>{camera.getWorldDirection(_mineDir);_mineDir.y=0;_mineDir.normalize();_mineOrigin.set(hero.position.x,hero.position.y+.45,hero.position.z);return{origin:[_mineOrigin.x,_mineOrigin.y,_mineOrigin.z],dir:[_mineDir.x,_mineDir.y,_mineDir.z],far:MINE_RANGE,candidates:placedBlocks.length+diggableRocks.filter(r=>!r.mined).length};}};
 
 </script>
